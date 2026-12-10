@@ -12,7 +12,21 @@
 
 [MIT](LICENSE)
 
-## 在 Mac 上测试和安装
+## 下载安装
+
+### Windows 10/11 x64
+
+从 [Releases](https://github.com/SvenKunkka/mousebench/releases) 下载 `MouseBench.exe`，直接运行。不需要安装，不需要管理员权限。
+
+**重要：** Windows 程序尚未在真实 Windows 系统和真实鼠标上验证。交付说明见 [WINDOWS_DELIVERY.md](WINDOWS_DELIVERY.md)。
+
+### macOS 15+
+
+从 [Releases](https://github.com/SvenKunkka/mousebench/releases) 下载 `MouseBench.dmg`，打开后拖入应用程序文件夹。
+
+## 从源码构建
+
+### Mac 测试和安装
 
 需要 macOS 15 和命令行开发工具。这台开发机上的 SwiftPM 清单链接不上，所以测试和安装走脚本：
 
@@ -23,7 +37,7 @@ bash scripts/build-app.sh
 
 `scripts/test.sh` 编译分析核心并运行单元测试，同时编译 Windows 计分的 C 测试。`scripts/build-app.sh` 会先跑测试，再把 `MouseBench.app` 装到 `~/Applications/MouseBench.app`。
 
-## 在 Mac 上交叉编译 Windows 程序
+### Mac 交叉编译 Windows 程序
 
 需要 `x86_64-w64-mingw32-gcc` 和 `x86_64-w64-mingw32-windres`。
 

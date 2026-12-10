@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <hidsdi.h>
 #include <objbase.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,13 +24,14 @@ enum {
     ID_SUBMIT,
     ID_OPEN,
     ID_SCORE,
-    ID_STATUS
+    ID_STATUS,
+    ID_DEVICE_COMBO
 };
 
 static HINSTANCE g_instance;
 static HWND g_window;
 static HWND g_model, g_link, g_hz, g_dpi, g_distance, g_score, g_status;
-static HWND g_product_label, g_vid_label, g_pid_label;
+static HWND g_product_label, g_vid_label, g_pid_label, g_device_combo;
 static HFONT g_font;
 static CRITICAL_SECTION g_lock;
 static MbReport *g_reports;
@@ -48,6 +50,9 @@ static wchar_t g_product[128];
 static unsigned g_vid;
 static unsigned g_pid;
 static int g_capturing;
+static HANDLE g_locked_device;
+static int g_model_edited;
+static int g_loading_settings;
 
 static wchar_t *utf8_to_wide(const char *text) {
     int count = MultiByteToWideChar(CP_UTF8, 0, text ? text : "", -1, NULL, 0);
@@ -148,6 +153,7 @@ static void load_settings(void) {
     settings_path(path, MAX_PATH);
     FILE *file = _wfopen(path, L"rb");
     if (!file) return;
+    g_loading_settings = 1;
     char line[512];
     while (fgets(line, sizeof(line), file)) {
         char *nl = strchr(line, '\n');
@@ -167,6 +173,7 @@ static void load_settings(void) {
         }
     }
     fclose(file);
+    g_loading_settings = 0;
 }
 
 static int parse_positive(const char *text, double *out) {
@@ -241,6 +248,7 @@ static void remember_device(HANDLE device) {
 }
 
 static void push_report(const RAWINPUT *raw, int64_t time_ns) {
+    if (g_locked_device && raw->header.hDevice != g_locked_device) return;
     int flags = raw->data.mouse.usButtonFlags;
     if (flags & RI_MOUSE_LEFT_BUTTON_DOWN) g_buttons |= 0x01;
     if (flags & RI_MOUSE_LEFT_BUTTON_UP) g_buttons &= (uint8_t)~0x01;
@@ -348,8 +356,78 @@ static DWORD WINAPI capture_thread(LPVOID unused) {
     return 0;
 }
 
+static void list_devices(void) {
+    SendMessageW(g_device_combo, CB_RESETCONTENT, 0, 0);
+    UINT count = 0;
+    if (GetRawInputDeviceList(NULL, &count, sizeof(RAWINPUTDEVICELIST)) == (UINT)-1) {
+        return;
+    }
+    if (count == 0 || count > 1024) {
+        return;
+    }
+    RAWINPUTDEVICELIST *list = (RAWINPUTDEVICELIST *)malloc(count * sizeof(RAWINPUTDEVICELIST));
+    if (!list) {
+        return;
+    }
+    UINT got = GetRawInputDeviceList(list, &count, sizeof(RAWINPUTDEVICELIST));
+    if (got == (UINT)-1) {
+        free(list);
+        return;
+    }
+    int mouse_count = 0;
+    for (UINT i = 0; i < got; i++) {
+        if (list[i].dwType != RIM_TYPEMOUSE) continue;
+        RID_DEVICE_INFO info;
+        info.cbSize = sizeof(info);
+        UINT size = sizeof(info);
+        if (GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICEINFO, &info, &size) == (UINT)-1) continue;
+        UINT bytes = 0;
+        GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICENAME, NULL, &bytes);
+        if (bytes < sizeof(wchar_t) || bytes > 2048) continue;
+        wchar_t *name = (wchar_t *)malloc(bytes + sizeof(wchar_t));
+        if (!name) continue;
+        if (GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICENAME, name, &bytes) == (UINT)-1) {
+            free(name);
+            continue;
+        }
+        HANDLE file = CreateFileW(name, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (file == INVALID_HANDLE_VALUE) {
+            file = CreateFileW(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        }
+        wchar_t product[126];
+        product[0] = 0;
+        if (file != INVALID_HANDLE_VALUE && HidD_GetProductString(file, product, sizeof(product) - sizeof(wchar_t))) {
+            product[125] = 0;
+        } else {
+            wcscpy(product, L"鼠标");
+        }
+        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+        free(name);
+        wchar_t display[256];
+        _snwprintf(display, 256, L"%s (VID %04X PID %04X)", product, info.hid.dwVendorId, info.hid.dwProductId);
+        display[255] = 0;
+        int index = (int)SendMessageW(g_device_combo, CB_ADDSTRING, 0, (LPARAM)display);
+        SendMessageW(g_device_combo, CB_SETITEMDATA, (WPARAM)index, (LPARAM)list[i].hDevice);
+        mouse_count++;
+    }
+    free(list);
+    if (mouse_count > 1) {
+        wchar_t *all = utf8_to_wide("所有设备（混合）");
+        SendMessageW(g_device_combo, CB_ADDSTRING, 0, (LPARAM)all);
+        free(all);
+        SendMessageW(g_device_combo, CB_SETITEMDATA, (WPARAM)mouse_count, (LPARAM)NULL);
+    }
+    SendMessageW(g_device_combo, CB_SETCURSEL, 0, 0);
+}
+
 static void start_capture(void) {
     if (g_capturing) return;
+    int sel = (int)SendMessageW(g_device_combo, CB_GETCURSEL, 0, 0);
+    if (sel >= 0) {
+        g_locked_device = (HANDLE)SendMessageW(g_device_combo, CB_GETITEMDATA, (WPARAM)sel, 0);
+    } else {
+        g_locked_device = NULL;
+    }
     EnterCriticalSection(&g_lock);
     g_count = 0;
     LeaveCriticalSection(&g_lock);
@@ -371,7 +449,10 @@ static void start_capture(void) {
     WaitForSingleObject(g_ready, 2000);
     g_capturing = 1;
     if (g_raw_state < 0) set_utf8(g_status, "Raw Input 没有登记成功。不需要管理员，请确认这是 Windows 10 或 11。");
-    else set_utf8(g_status, "正在采集。时间在报告到达采集线程时用 QPC 记下，不是这个窗口处理消息的时刻。");
+    else {
+        if (g_locked_device) set_utf8(g_status, "正在采集选定设备。时间是主机收到报告的 QPC 时刻。");
+        else set_utf8(g_status, "正在采集所有设备（混合）。时间是主机收到报告的 QPC 时刻。");
+    }
 }
 
 static void stop_capture(void) {
@@ -448,10 +529,23 @@ static void submit_card(const MbScore *score) {
         free(dpi_text);
         return;
     }
+    EnterCriticalSection(&g_lock);
+    unsigned vid_copy = g_vid;
+    unsigned pid_copy = g_pid;
+    wchar_t product_copy[128];
+    wcsncpy(product_copy, g_product, 127);
+    product_copy[127] = 0;
+    LeaveCriticalSection(&g_lock);
+    char *product_utf8 = wide_to_utf8(product_copy);
     fprintf(file, "{\n  \"id\": \"%s\",\n  \"formula\": \"%s\",\n  \"capture\": \"%s\",\n  \"connection\": ", id, MB_FORMULA, MB_CAPTURE_WINDOWS);
     json_escape(file, connection);
     fputs(",\n  \"model\": ", file);
     json_escape(file, model && model[0] ? model : "未填型号");
+    fprintf(file, ",\n  \"vendorID\": %u,\n  \"productID\": %u", vid_copy, pid_copy);
+    fputs(",\n  \"productName\": ", file);
+    json_escape(file, product_utf8 ? product_utf8 : "");
+    free(product_utf8);
+    fprintf(file, ",\n  \"modelEdited\": %s", g_model_edited ? "true" : "false");
     fputs(",\n  \"nominalHertz\": ", file);
     if (has_hz) fprintf(file, "%d", (int)(hz + 0.5));
     else fputs("null", file);
@@ -540,23 +634,28 @@ static void refresh(void) {
             score.button_presses[0], score.button_presses[1], score.button_presses[2], score.button_presses[3], score.button_presses[4],
             score.wheel_signed, score.wheel_absolute,
             score.path_counts,
-            g_raw_state < 0 ? "Raw Input 没有登记成功。" : "时间是采集线程收到报告时的 QPC。");
+            g_raw_state < 0 ? "Raw Input 没有登记成功。" : "时间是主机收到报告的 QPC 时刻。");
     } else {
-        char spec[64];
-        if (score.has_specification) snprintf(spec, sizeof(spec), "%d", score.specification);
-        else snprintf(spec, sizeof(spec), "未计入。%s", score.specification_note);
+        char spec[128];
+        if (score.has_specification) {
+            double delta = has_hz && hz > 0 ? fabs(score.measured_hz - hz) / hz : 0;
+            if (delta > 0.25) snprintf(spec, sizeof(spec), "%d（测到与标称差 %.0f%%，建议核查）", score.specification, delta * 100);
+            else snprintf(spec, sizeof(spec), "%d", score.specification);
+        } else {
+            snprintf(spec, sizeof(spec), "未计入。%s", score.specification_note);
+        }
         char cpi[160];
         if (score.cpi < 0) snprintf(cpi, sizeof(cpi), "未填滑动距离，CPI 还没换算。路径计数 %.0f", score.path_counts);
         else if (score.cpi_held < 0) snprintf(cpi, sizeof(cpi), "按整段路径 %.0f CPI。按住左键再划一段才会单列。路径计数 %.0f", score.cpi, score.path_counts);
         else snprintf(cpi, sizeof(cpi), "按住左键那段 %.0f CPI。整段路径 %.0f CPI。路径计数 %.0f", score.cpi_held, score.cpi, score.path_counts);
-        char penalty[96];
-        if (score.has_wired_long_gap) snprintf(penalty, sizeof(penalty), "有线长间隔 %d", score.wired_long_gap);
-        else snprintf(penalty, sizeof(penalty), "长间隔后大位移 %d", score.long_gap_large);
+        char penalty[128];
+        if (score.has_wired_long_gap) snprintf(penalty, sizeof(penalty), "有线长间隔子分 %d（%d 次超过门槛）", score.wired_long_gap, score.wired_long_gap_count);
+        else snprintf(penalty, sizeof(penalty), "长间隔后大位移子分 %d（%d 件异常）", score.long_gap_large, score.long_gap_large_count);
         snprintf(body, sizeof(body),
-            "口径 %s\r\n这一套是%s\r\n总分 %d\r\n短板是%s\r\n间隔稳定 %d\r\n%s\r\n规格符合 %s\r\n\r\n测到 %.0f Hz。这个数只显示，不进入加权。\r\n空包率 %.2f%%，只显示，不进总分。\r\n短间隔后位移抬高 %d 件，只显示，不进总分。\r\n有线长间隔 %d 次。长间隔后大位移 %d 件。\r\n迟到 %d 件，批量到达 %d 件，这两项不进 2.4G 总分。慢速停顿 %d 件，不扣分。\r\n有效移动 %.2f 秒。报告 %d 笔。\r\n%s\r\n按键 左 %d 右 %d 中 %d 后退 %d 前进 %d\r\n滚轮 净 %d 格，绝对 %d 格\r\n\r\n提交只把成绩卡留在本机，不上传 dx/dy。公开页不会因此自动出现这条。",
+            "口径 %s\r\n这一套是%s\r\n总分 %d\r\n短板是%s\r\n间隔稳定 %d\r\n%s\r\n规格符合 %s\r\n\r\n测到 %.0f Hz。这个数只显示，不进入加权。\r\n空包率 %.2f%%，只显示，不进总分。\r\n短间隔后位移抬高 %d 件，只显示，不进总分。\r\n迟到 %d 件，批量到达 %d 件，这两项不进 2.4G 总分。慢速停顿 %d 件，不扣分。\r\n有效移动 %.2f 秒。报告 %d 笔。\r\n%s\r\n按键 左 %d 右 %d 中 %d 后退 %d 前进 %d\r\n滚轮 净 %d 格，绝对 %d 格\r\n\r\n提交只把成绩卡留在本机，不上传 dx/dy。公开页不会因此自动出现这条。",
             MB_FORMULA, score.set_name, score.total, score.shortcoming, score.stability, penalty, spec,
             score.measured_hz, score.empty_ratio * 100.0, score.short_gap_count,
-            score.wired_long_gap_count, score.long_gap_large_count, score.late_count, score.batch_count, score.slow_count,
+            score.late_count, score.batch_count, score.slow_count,
             score.duration_seconds, count, cpi,
             score.button_presses[0], score.button_presses[1], score.button_presses[2], score.button_presses[3], score.button_presses[4],
             score.wheel_signed, score.wheel_absolute);
@@ -566,8 +665,9 @@ static void refresh(void) {
 }
 
 static void on_command(int id) {
-    if (id == ID_START) start_capture();
-    else if (id == ID_STOP) {
+    if (id == ID_START) {
+        start_capture();
+    } else if (id == ID_STOP) {
         stop_capture();
         refresh();
     } else if (id == ID_SUBMIT) {
@@ -599,7 +699,11 @@ static void on_command(int id) {
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
     switch (message) {
     case WM_COMMAND:
-        on_command(LOWORD(wp));
+        if (HIWORD(wp) == EN_CHANGE && LOWORD(wp) == ID_MODEL) {
+            if (!g_loading_settings) g_model_edited = 1;
+        } else {
+            on_command(LOWORD(wp));
+        }
         return 0;
     case WM_TIMER:
         if (g_capturing) refresh();
@@ -618,6 +722,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
     (void)previous;
     (void)command;
     g_instance = instance;
+    g_locked_device = NULL;
+    g_model_edited = 0;
+    g_loading_settings = 0;
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     InitializeCriticalSection(&g_lock);
     g_font = CreateFontW(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei");
@@ -636,10 +743,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
     g_product_label = make_text("产品名：尚未收到报告", 90, 16, 520, 24, 0, 0);
     g_vid_label = make_text("VID —", 620, 16, 120, 24, 0, 0);
     g_pid_label = make_text("PID —", 750, 16, 120, 24, 0, 0);
-    make_text("型号", 16, 52, 48, 24, 0, 0);
-    g_model = make_edit(68, 48, 180, 26, ID_MODEL, 0);
-    make_text("连接", 260, 52, 48, 24, 0, 0);
-    g_link = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 312, 48, 110, 200, g_window, (HMENU)ID_LINK, instance, NULL);
+    make_text("采集设备", 16, 52, 70, 24, 0, 0);
+    g_device_combo = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 90, 48, 400, 200, g_window, (HMENU)ID_DEVICE_COMBO, instance, NULL);
+    SendMessageW(g_device_combo, WM_SETFONT, (WPARAM)g_font, TRUE);
+    make_text("型号", 16, 88, 48, 24, 0, 0);
+    g_model = make_edit(68, 84, 180, 26, ID_MODEL, 0);
+    make_text("连接", 260, 88, 48, 24, 0, 0);
+    g_link = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 312, 84, 110, 200, g_window, (HMENU)ID_LINK, instance, NULL);
     SendMessageW(g_link, WM_SETFONT, (WPARAM)g_font, TRUE);
     const char *links[] = {"未选", "有线", "2.4G", "蓝牙"};
     for (int i = 0; i < 4; i++) {
@@ -648,19 +758,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
         free(item);
     }
     SendMessageW(g_link, CB_SETCURSEL, 0, 0);
-    make_text("标称回报率", 436, 52, 88, 24, 0, 0);
-    g_hz = make_edit(528, 48, 80, 26, ID_HZ, ES_NUMBER);
-    make_text("标称 DPI", 620, 52, 72, 24, 0, 0);
-    g_dpi = make_edit(696, 48, 80, 26, ID_DPI, ES_NUMBER);
-    make_text("滑动距离 cm", 16, 88, 100, 24, 0, 0);
-    g_distance = make_edit(120, 84, 80, 26, ID_DISTANCE, 0);
-    make_button("开始采集", 220, 82, 110, 30, ID_START);
-    make_button("停止", 340, 82, 80, 30, ID_STOP);
-    make_button("提交成绩卡", 430, 82, 120, 30, ID_SUBMIT);
-    make_button("打开公开排行", 560, 82, 140, 30, ID_OPEN);
-    g_score = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL, 16, 126, 930, 500, g_window, (HMENU)ID_SCORE, instance, NULL);
+    make_text("标称回报率", 436, 88, 88, 24, 0, 0);
+    g_hz = make_edit(528, 84, 80, 26, ID_HZ, ES_NUMBER);
+    make_text("标称 DPI", 620, 88, 72, 24, 0, 0);
+    g_dpi = make_edit(696, 84, 80, 26, ID_DPI, ES_NUMBER);
+    make_text("滑动距离 cm", 16, 124, 100, 24, 0, 0);
+    g_distance = make_edit(120, 120, 80, 26, ID_DISTANCE, 0);
+    make_button("开始采集", 220, 118, 110, 30, ID_START);
+    make_button("停止", 340, 118, 80, 30, ID_STOP);
+    make_button("提交成绩卡", 430, 118, 120, 30, ID_SUBMIT);
+    make_button("打开公开排行", 560, 118, 140, 30, ID_OPEN);
+    g_score = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL, 16, 162, 930, 464, g_window, (HMENU)ID_SCORE, instance, NULL);
     SendMessageW(g_score, WM_SETFONT, (WPARAM)g_font, TRUE);
-    g_status = make_text("手填的型号、连接、标称回报率和标称 DPI 会记在这台电脑上。提交不会假装已经传到网上。", 16, 640, 930, 48, ID_STATUS, 0);
+    g_status = make_text("时间是主机收到报告的 QPC 时刻，适合看相对稳定性，不能当固件定频证据。手填的规格会记在这台电脑上。", 16, 640, 930, 48, ID_STATUS, 0);
+    list_devices();
     load_settings();
     refresh();
     SetTimer(g_window, 1, 250, NULL);
