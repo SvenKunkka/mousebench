@@ -25,14 +25,22 @@
 
 **修复内容：**
 - 添加设备选择下拉框，启动时枚举系统中所有鼠标设备
-- 允许用户选择"所有设备（混合）"或锁定单一设备
+- **默认行为：** 
+  - 只有一只鼠标时，默认锁定该设备
+  - 有多只鼠标时，默认锁定第一只设备
+  - "所有设备（混合）"选项仅在多设备时出现，位于列表末尾，不是默认项
 - `push_report` 函数增加设备过滤，仅记录选定设备的报告
 - 新增全局变量 `g_locked_device` 存储选定设备句柄
 
 **代码位置：**
-- `windows/win_app.c`: `list_devices()` 函数（新增）
+- `windows/win_app.c`: `list_devices()` 函数（新增，先列设备再列"混合"）
 - `windows/win_app.c`: `start_capture()` 中设置 `g_locked_device`
 - `windows/win_app.c`: `push_report()` 首行过滤检查
+
+**默认选择逻辑：**
+- 下拉框索引 0 始终是第一只真实设备（如果有）
+- "所有设备（混合）"在最后一项（仅多设备时）
+- `start_capture()` 读取 `CB_GETITEMDATA`，NULL 表示混合，非 NULL 表示锁定设备
 
 **mb-2 口径影响：** 无。计分公式、门槛和权重完全不变。
 
@@ -53,12 +61,16 @@
   ```
   规格符合 1250（测到与标称差 87%，建议核查）
   ```
-- 型号字段内容改变时自动设置 `g_model_edited = 1`
+- **型号编辑标记修复：** 
+  - 新增 `g_loading_settings` 标志，`load_settings()` 时设为 1
+  - `window_proc()` 只在 `!g_loading_settings` 时设置 `g_model_edited`
+  - 防止恢复保存的型号时误标记为已编辑
 
 **代码位置：**
 - `windows/win_app.c`: `refresh()` 函数中的规格符合显示逻辑
 - `windows/win_app.c`: `submit_card()` 函数中新增 JSON 字段输出
-- `windows/win_app.c`: `window_proc()` 中监听 `EN_CHANGE` 消息
+- `windows/win_app.c`: `window_proc()` 中监听 `EN_CHANGE` 消息（带 `g_loading_settings` 检查）
+- `windows/win_app.c`: `load_settings()` 设置和清除 `g_loading_settings` 标志
 
 **mb-2 口径影响：** 无。这些是显示和元数据字段，不影响计分。
 

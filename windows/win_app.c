@@ -52,6 +52,7 @@ static unsigned g_pid;
 static int g_capturing;
 static HANDLE g_locked_device;
 static int g_model_edited;
+static int g_loading_settings;
 
 static wchar_t *utf8_to_wide(const char *text) {
     int count = MultiByteToWideChar(CP_UTF8, 0, text ? text : "", -1, NULL, 0);
@@ -152,6 +153,7 @@ static void load_settings(void) {
     settings_path(path, MAX_PATH);
     FILE *file = _wfopen(path, L"rb");
     if (!file) return;
+    g_loading_settings = 1;
     char line[512];
     while (fgets(line, sizeof(line), file)) {
         char *nl = strchr(line, '\n');
@@ -171,6 +173,7 @@ static void load_settings(void) {
         }
     }
     fclose(file);
+    g_loading_settings = 0;
 }
 
 static int parse_positive(const char *text, double *out) {
@@ -355,30 +358,23 @@ static DWORD WINAPI capture_thread(LPVOID unused) {
 
 static void list_devices(void) {
     SendMessageW(g_device_combo, CB_RESETCONTENT, 0, 0);
-    wchar_t *all = utf8_to_wide("所有设备（混合）");
-    SendMessageW(g_device_combo, CB_ADDSTRING, 0, (LPARAM)all);
-    free(all);
-    SendMessageW(g_device_combo, CB_SETITEMDATA, 0, (LPARAM)NULL);
     UINT count = 0;
     if (GetRawInputDeviceList(NULL, &count, sizeof(RAWINPUTDEVICELIST)) == (UINT)-1) {
-        SendMessageW(g_device_combo, CB_SETCURSEL, 0, 0);
         return;
     }
     if (count == 0 || count > 1024) {
-        SendMessageW(g_device_combo, CB_SETCURSEL, 0, 0);
         return;
     }
     RAWINPUTDEVICELIST *list = (RAWINPUTDEVICELIST *)malloc(count * sizeof(RAWINPUTDEVICELIST));
     if (!list) {
-        SendMessageW(g_device_combo, CB_SETCURSEL, 0, 0);
         return;
     }
     UINT got = GetRawInputDeviceList(list, &count, sizeof(RAWINPUTDEVICELIST));
     if (got == (UINT)-1) {
         free(list);
-        SendMessageW(g_device_combo, CB_SETCURSEL, 0, 0);
         return;
     }
+    int mouse_count = 0;
     for (UINT i = 0; i < got; i++) {
         if (list[i].dwType != RIM_TYPEMOUSE) continue;
         RID_DEVICE_INFO info;
@@ -412,15 +408,22 @@ static void list_devices(void) {
         display[255] = 0;
         int index = (int)SendMessageW(g_device_combo, CB_ADDSTRING, 0, (LPARAM)display);
         SendMessageW(g_device_combo, CB_SETITEMDATA, (WPARAM)index, (LPARAM)list[i].hDevice);
+        mouse_count++;
     }
     free(list);
+    if (mouse_count > 1) {
+        wchar_t *all = utf8_to_wide("所有设备（混合）");
+        SendMessageW(g_device_combo, CB_ADDSTRING, 0, (LPARAM)all);
+        free(all);
+        SendMessageW(g_device_combo, CB_SETITEMDATA, (WPARAM)mouse_count, (LPARAM)NULL);
+    }
     SendMessageW(g_device_combo, CB_SETCURSEL, 0, 0);
 }
 
 static void start_capture(void) {
     if (g_capturing) return;
     int sel = (int)SendMessageW(g_device_combo, CB_GETCURSEL, 0, 0);
-    if (sel > 0) {
+    if (sel >= 0) {
         g_locked_device = (HANDLE)SendMessageW(g_device_combo, CB_GETITEMDATA, (WPARAM)sel, 0);
     } else {
         g_locked_device = NULL;
@@ -697,7 +700,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM l
     switch (message) {
     case WM_COMMAND:
         if (HIWORD(wp) == EN_CHANGE && LOWORD(wp) == ID_MODEL) {
-            g_model_edited = 1;
+            if (!g_loading_settings) g_model_edited = 1;
         } else {
             on_command(LOWORD(wp));
         }
@@ -721,6 +724,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int s
     g_instance = instance;
     g_locked_device = NULL;
     g_model_edited = 0;
+    g_loading_settings = 0;
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     InitializeCriticalSection(&g_lock);
     g_font = CreateFontW(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei");
