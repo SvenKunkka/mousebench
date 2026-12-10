@@ -1,0 +1,4 @@
+{
+  "note": "只放核对过的设备。每条都要有 source。没有核对过 VID、PID 或产品名时保持 entries 为空。",
+  "entries": []
+}

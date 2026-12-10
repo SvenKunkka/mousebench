@@ -1,0 +1,677 @@
+#define WINVER 0x0A00
+#define _WIN32_WINNT 0x0A00
+
+#include "mb2.h"
+
+#include <windows.h>
+#include <hidsdi.h>
+#include <objbase.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* 采集在单独线程。时间戳在该线程收到 WM_INPUT 时用 QPC 记下，界面计时器只读已经记下的报告。 */
+
+enum {
+    ID_MODEL = 100,
+    ID_LINK,
+    ID_HZ,
+    ID_DPI,
+    ID_DISTANCE,
+    ID_START,
+    ID_STOP,
+    ID_SUBMIT,
+    ID_OPEN,
+    ID_SCORE,
+    ID_STATUS
+};
+
+static HINSTANCE g_instance;
+static HWND g_window;
+static HWND g_model, g_link, g_hz, g_dpi, g_distance, g_score, g_status;
+static HWND g_product_label, g_vid_label, g_pid_label;
+static HFONT g_font;
+static CRITICAL_SECTION g_lock;
+static MbReport *g_reports;
+static int g_count;
+static int g_capacity;
+static HANDLE g_thread;
+static DWORD g_thread_id;
+static HANDLE g_ready;
+static volatile LONG g_raw_state;
+static LARGE_INTEGER g_qpc_freq;
+static uint8_t g_buttons;
+static HANDLE g_device;
+static int g_have_abs;
+static LONG g_abs_x, g_abs_y;
+static wchar_t g_product[128];
+static unsigned g_vid;
+static unsigned g_pid;
+static int g_capturing;
+
+static wchar_t *utf8_to_wide(const char *text) {
+    int count = MultiByteToWideChar(CP_UTF8, 0, text ? text : "", -1, NULL, 0);
+    if (count <= 0) count = 1;
+    wchar_t *wide = (wchar_t *)malloc((size_t)count * sizeof(wchar_t));
+    if (!wide) return NULL;
+    MultiByteToWideChar(CP_UTF8, 0, text ? text : "", -1, wide, count);
+    return wide;
+}
+
+static char *wide_to_utf8(const wchar_t *text) {
+    int count = WideCharToMultiByte(CP_UTF8, 0, text ? text : L"", -1, NULL, 0, NULL, NULL);
+    if (count <= 0) count = 1;
+    char *utf8 = (char *)malloc((size_t)count);
+    if (!utf8) return NULL;
+    WideCharToMultiByte(CP_UTF8, 0, text ? text : L"", -1, utf8, count, NULL, NULL);
+    return utf8;
+}
+
+static HWND make_text(const char *text, int x, int y, int w, int h, int id, DWORD style) {
+    wchar_t *wide = utf8_to_wide(text);
+    HWND hwnd = CreateWindowExW(0, L"STATIC", wide ? wide : L"", WS_CHILD | WS_VISIBLE | style, x, y, w, h, g_window, (HMENU)(INT_PTR)id, g_instance, NULL);
+    free(wide);
+    SendMessageW(hwnd, WM_SETFONT, (WPARAM)g_font, TRUE);
+    return hwnd;
+}
+
+static HWND make_edit(int x, int y, int w, int h, int id, DWORD extra) {
+    HWND hwnd = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | extra, x, y, w, h, g_window, (HMENU)(INT_PTR)id, g_instance, NULL);
+    SendMessageW(hwnd, WM_SETFONT, (WPARAM)g_font, TRUE);
+    return hwnd;
+}
+
+static HWND make_button(const char *text, int x, int y, int w, int h, int id) {
+    wchar_t *wide = utf8_to_wide(text);
+    HWND hwnd = CreateWindowExW(0, L"BUTTON", wide ? wide : L"", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, x, y, w, h, g_window, (HMENU)(INT_PTR)id, g_instance, NULL);
+    free(wide);
+    SendMessageW(hwnd, WM_SETFONT, (WPARAM)g_font, TRUE);
+    return hwnd;
+}
+
+static void set_utf8(HWND hwnd, const char *text) {
+    wchar_t *wide = utf8_to_wide(text);
+    SetWindowTextW(hwnd, wide ? wide : L"");
+    free(wide);
+}
+
+static char *get_utf8(HWND hwnd) {
+    int length = GetWindowTextLengthW(hwnd);
+    wchar_t *wide = (wchar_t *)malloc(((size_t)length + 1) * sizeof(wchar_t));
+    if (!wide) return NULL;
+    GetWindowTextW(hwnd, wide, length + 1);
+    char *utf8 = wide_to_utf8(wide);
+    free(wide);
+    return utf8;
+}
+
+static void data_dir(wchar_t *path, size_t count) {
+    wchar_t base[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) {
+        GetModuleFileNameW(NULL, base, MAX_PATH);
+        wchar_t *slash = wcsrchr(base, L'\\');
+        if (slash) *slash = 0;
+    }
+    _snwprintf(path, count, L"%s\\MouseBench", base);
+    CreateDirectoryW(path, NULL);
+}
+
+static void settings_path(wchar_t *path, size_t count) {
+    wchar_t dir[MAX_PATH];
+    data_dir(dir, MAX_PATH);
+    _snwprintf(path, count, L"%s\\settings.txt", dir);
+}
+
+static void save_settings(void) {
+    char *model = get_utf8(g_model);
+    char *hz = get_utf8(g_hz);
+    char *dpi = get_utf8(g_dpi);
+    char *distance = get_utf8(g_distance);
+    int link = (int)SendMessageW(g_link, CB_GETCURSEL, 0, 0);
+    if (link < 0) link = 0;
+    wchar_t path[MAX_PATH];
+    settings_path(path, MAX_PATH);
+    FILE *file = _wfopen(path, L"wb");
+    if (file) {
+        fprintf(file, "link=%d\nmodel=%s\nhz=%s\ndpi=%s\ndistance=%s\n", link, model ? model : "", hz ? hz : "", dpi ? dpi : "", distance ? distance : "");
+        fclose(file);
+    }
+    free(model);
+    free(hz);
+    free(dpi);
+    free(distance);
+}
+
+static void load_settings(void) {
+    wchar_t path[MAX_PATH];
+    settings_path(path, MAX_PATH);
+    FILE *file = _wfopen(path, L"rb");
+    if (!file) return;
+    char line[512];
+    while (fgets(line, sizeof(line), file)) {
+        char *nl = strchr(line, '\n');
+        if (nl) *nl = 0;
+        nl = strchr(line, '\r');
+        if (nl) *nl = 0;
+        if (strncmp(line, "link=", 5) == 0) {
+            SendMessageW(g_link, CB_SETCURSEL, (WPARAM)atoi(line + 5), 0);
+        } else if (strncmp(line, "model=", 6) == 0) {
+            set_utf8(g_model, line + 6);
+        } else if (strncmp(line, "hz=", 3) == 0) {
+            set_utf8(g_hz, line + 3);
+        } else if (strncmp(line, "dpi=", 4) == 0) {
+            set_utf8(g_dpi, line + 4);
+        } else if (strncmp(line, "distance=", 9) == 0) {
+            set_utf8(g_distance, line + 9);
+        }
+    }
+    fclose(file);
+}
+
+static int parse_positive(const char *text, double *out) {
+    if (!text) return 0;
+    while (*text == ' ') text++;
+    if (*text == 0) return 0;
+    char *end = NULL;
+    double value = strtod(text, &end);
+    if (end == text || value <= 0) return 0;
+    *out = value;
+    return 1;
+}
+
+static int64_t qpc_to_ns(LARGE_INTEGER qpc) {
+    int64_t ticks = qpc.QuadPart;
+    int64_t freq = g_qpc_freq.QuadPart > 0 ? g_qpc_freq.QuadPart : 1;
+    int64_t seconds = ticks / freq;
+    int64_t remainder = ticks % freq;
+    return seconds * 1000000000LL + (remainder * 1000000000LL) / freq;
+}
+
+static void store_product(const wchar_t *text) {
+    EnterCriticalSection(&g_lock);
+    wcsncpy(g_product, text ? text : L"", 127);
+    g_product[127] = 0;
+    LeaveCriticalSection(&g_lock);
+}
+
+static void store_product_utf8(const char *text) {
+    wchar_t *wide = utf8_to_wide(text);
+    store_product(wide);
+    free(wide);
+}
+
+static void remember_device(HANDLE device) {
+    RID_DEVICE_INFO info;
+    info.cbSize = sizeof(info);
+    UINT size = sizeof(info);
+    if (GetRawInputDeviceInfoW(device, RIDI_DEVICEINFO, &info, &size) != (UINT)-1 && info.dwType == RIM_TYPEMOUSE) {
+        EnterCriticalSection(&g_lock);
+        g_vid = info.hid.dwVendorId;
+        g_pid = info.hid.dwProductId;
+        LeaveCriticalSection(&g_lock);
+    }
+    UINT bytes = 0;
+    GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, NULL, &bytes);
+    if (bytes < sizeof(wchar_t) || bytes > 2048) {
+        store_product_utf8("未能读取产品名");
+        return;
+    }
+    wchar_t *name = (wchar_t *)malloc(bytes + sizeof(wchar_t));
+    if (!name) return;
+    if (GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, name, &bytes) == (UINT)-1) {
+        store_product_utf8("未能读取产品名");
+        free(name);
+        return;
+    }
+    HANDLE file = CreateFileW(name, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        file = CreateFileW(name, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    }
+    wchar_t product[126];
+    product[0] = 0;
+    if (file != INVALID_HANDLE_VALUE && HidD_GetProductString(file, product, sizeof(product) - sizeof(wchar_t))) {
+        product[125] = 0;
+        store_product(product);
+    } else {
+        store_product_utf8("未能读取产品名");
+    }
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    free(name);
+}
+
+static void push_report(const RAWINPUT *raw, int64_t time_ns) {
+    int flags = raw->data.mouse.usButtonFlags;
+    if (flags & RI_MOUSE_LEFT_BUTTON_DOWN) g_buttons |= 0x01;
+    if (flags & RI_MOUSE_LEFT_BUTTON_UP) g_buttons &= (uint8_t)~0x01;
+    if (flags & RI_MOUSE_RIGHT_BUTTON_DOWN) g_buttons |= 0x02;
+    if (flags & RI_MOUSE_RIGHT_BUTTON_UP) g_buttons &= (uint8_t)~0x02;
+    if (flags & RI_MOUSE_MIDDLE_BUTTON_DOWN) g_buttons |= 0x04;
+    if (flags & RI_MOUSE_MIDDLE_BUTTON_UP) g_buttons &= (uint8_t)~0x04;
+    if (flags & RI_MOUSE_BUTTON_4_DOWN) g_buttons |= 0x08;
+    if (flags & RI_MOUSE_BUTTON_4_UP) g_buttons &= (uint8_t)~0x08;
+    if (flags & RI_MOUSE_BUTTON_5_DOWN) g_buttons |= 0x10;
+    if (flags & RI_MOUSE_BUTTON_5_UP) g_buttons &= (uint8_t)~0x10;
+    int wheel = 0;
+    if (flags & RI_MOUSE_WHEEL) {
+        short delta = (short)raw->data.mouse.usButtonData;
+        wheel = delta / WHEEL_DELTA;
+        if (wheel == 0 && delta != 0) wheel = delta > 0 ? 1 : -1;
+    }
+    int dx = 0;
+    int dy = 0;
+    int absolute = (raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0;
+    if (absolute) {
+        if (g_have_abs && g_device == raw->header.hDevice) {
+            dx = raw->data.mouse.lLastX - g_abs_x;
+            dy = raw->data.mouse.lLastY - g_abs_y;
+        }
+        g_abs_x = raw->data.mouse.lLastX;
+        g_abs_y = raw->data.mouse.lLastY;
+        g_have_abs = 1;
+    } else {
+        dx = raw->data.mouse.lLastX;
+        dy = raw->data.mouse.lLastY;
+    }
+    int device_changed = g_device != raw->header.hDevice;
+    g_device = raw->header.hDevice;
+    EnterCriticalSection(&g_lock);
+    if (g_count < 2000000) {
+        if (g_count >= g_capacity) {
+            int next = g_capacity == 0 ? 4096 : g_capacity * 2;
+            MbReport *grown = (MbReport *)realloc(g_reports, (size_t)next * sizeof(MbReport));
+            if (grown) {
+                g_reports = grown;
+                g_capacity = next;
+            }
+        }
+        if (g_count < g_capacity) {
+            MbReport *report = &g_reports[g_count++];
+            report->time_ns = time_ns;
+            report->dx = (int32_t)dx;
+            report->dy = (int32_t)dy;
+            report->wheel = (int32_t)wheel;
+            report->buttons = g_buttons;
+        }
+    }
+    LeaveCriticalSection(&g_lock);
+    if (device_changed) remember_device(raw->header.hDevice);
+}
+
+static LRESULT CALLBACK capture_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_INPUT) {
+        LARGE_INTEGER qpc;
+        QueryPerformanceCounter(&qpc);
+        UINT size = 0;
+        GetRawInputData((HRAWINPUT)lp, RID_INPUT, NULL, &size, sizeof(RAWINPUTHEADER));
+        if (size == 0 || size > 8192) return 0;
+        RAWINPUT *raw = (RAWINPUT *)malloc(size);
+        if (!raw) return 0;
+        UINT got = size;
+        if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, raw, &got, sizeof(RAWINPUTHEADER)) != (UINT)-1 && raw->header.dwType == RIM_TYPEMOUSE) {
+            push_report(raw, qpc_to_ns(qpc));
+        }
+        free(raw);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, message, wp, lp);
+}
+
+static DWORD WINAPI capture_thread(LPVOID unused) {
+    (void)unused;
+    QueryPerformanceFrequency(&g_qpc_freq);
+    WNDCLASSW window_class;
+    memset(&window_class, 0, sizeof(window_class));
+    window_class.lpfnWndProc = capture_proc;
+    window_class.hInstance = g_instance;
+    window_class.lpszClassName = L"MouseBenchCapture";
+    RegisterClassW(&window_class);
+    HWND hwnd = CreateWindowExW(0, L"MouseBenchCapture", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, g_instance, NULL);
+    RAWINPUTDEVICE device;
+    device.usUsagePage = 0x01;
+    device.usUsage = 0x02;
+    device.dwFlags = RIDEV_INPUTSINK;
+    device.hwndTarget = hwnd;
+    LONG state = RegisterRawInputDevices(&device, 1, sizeof(device)) ? 1 : -1;
+    InterlockedExchange(&g_raw_state, state);
+    MSG message;
+    PeekMessageW(&message, NULL, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent(g_ready);
+    while (GetMessageW(&message, NULL, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    device.dwFlags = RIDEV_REMOVE;
+    device.hwndTarget = NULL;
+    RegisterRawInputDevices(&device, 1, sizeof(device));
+    if (hwnd) DestroyWindow(hwnd);
+    return 0;
+}
+
+static void start_capture(void) {
+    if (g_capturing) return;
+    EnterCriticalSection(&g_lock);
+    g_count = 0;
+    LeaveCriticalSection(&g_lock);
+    g_buttons = 0;
+    g_have_abs = 0;
+    g_device = NULL;
+    EnterCriticalSection(&g_lock);
+    g_product[0] = 0;
+    g_vid = 0;
+    g_pid = 0;
+    LeaveCriticalSection(&g_lock);
+    InterlockedExchange(&g_raw_state, 0);
+    g_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
+    g_thread = CreateThread(NULL, 0, capture_thread, NULL, 0, &g_thread_id);
+    if (!g_thread) {
+        set_utf8(g_status, "采集线程没有启动。");
+        return;
+    }
+    WaitForSingleObject(g_ready, 2000);
+    g_capturing = 1;
+    if (g_raw_state < 0) set_utf8(g_status, "Raw Input 没有登记成功。不需要管理员，请确认这是 Windows 10 或 11。");
+    else set_utf8(g_status, "正在采集。时间在报告到达采集线程时用 QPC 记下，不是这个窗口处理消息的时刻。");
+}
+
+static void stop_capture(void) {
+    if (!g_capturing) return;
+    PostThreadMessageW(g_thread_id, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_thread, 3000);
+    CloseHandle(g_thread);
+    CloseHandle(g_ready);
+    g_thread = NULL;
+    g_ready = NULL;
+    g_capturing = 0;
+    save_settings();
+    set_utf8(g_status, "已停止。下面的分数用已经到达的报告计算。");
+}
+
+static void json_escape(FILE *file, const char *text) {
+    fputc('"', file);
+    for (const unsigned char *cursor = (const unsigned char *)(text ? text : ""); *cursor; cursor++) {
+        if (*cursor == '"' || *cursor == '\\') {
+            fputc('\\', file);
+            fputc(*cursor, file);
+        } else if (*cursor == '\n') {
+            fputs("\\n", file);
+        } else {
+            fputc(*cursor, file);
+        }
+    }
+    fputc('"', file);
+}
+
+static void submit_card(const MbScore *score) {
+    if (!score->available) {
+        char text[256];
+        snprintf(text, sizeof(text), "%s 成绩卡没有提交。公开页不会因此多出一条。", score->refusal[0] ? score->refusal : "记录不够，不出分");
+        set_utf8(g_status, text);
+        return;
+    }
+    GUID guid;
+    char id[64];
+    if (CoCreateGuid(&guid) == S_OK) {
+        snprintf(id, sizeof(id), "%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+            guid.Data1, guid.Data2, guid.Data3,
+            guid.Data4[0], guid.Data4[1], guid.Data4[2], guid.Data4[3],
+            guid.Data4[4], guid.Data4[5], guid.Data4[6], guid.Data4[7]);
+    } else {
+        snprintf(id, sizeof(id), "local-%u", GetTickCount());
+    }
+    char *model = get_utf8(g_model);
+    char *hz_text = get_utf8(g_hz);
+    char *dpi_text = get_utf8(g_dpi);
+    double hz = 0;
+    double dpi = 0;
+    int has_hz = parse_positive(hz_text, &hz);
+    int has_dpi = parse_positive(dpi_text, &dpi);
+    int link = (int)SendMessageW(g_link, CB_GETCURSEL, 0, 0);
+    const char *connection = "未选";
+    if (link == MB_WIRED) connection = "有线";
+    else if (link == MB_RADIO) connection = "2.4G";
+    else if (link == MB_BLUETOOTH) connection = "蓝牙";
+    wchar_t dir[MAX_PATH];
+    data_dir(dir, MAX_PATH);
+    wchar_t folder[MAX_PATH];
+    _snwprintf(folder, MAX_PATH, L"%s\\outbox", dir);
+    CreateDirectoryW(folder, NULL);
+    wchar_t path[MAX_PATH];
+    wchar_t *id_wide = utf8_to_wide(id);
+    _snwprintf(path, MAX_PATH, L"%s\\%s.json", folder, id_wide ? id_wide : L"card");
+    free(id_wide);
+    FILE *file = _wfopen(path, L"wb");
+    if (!file) {
+        set_utf8(g_status, "成绩卡没有写下来。公开页不会因此多出一条。");
+        free(model);
+        free(hz_text);
+        free(dpi_text);
+        return;
+    }
+    fprintf(file, "{\n  \"id\": \"%s\",\n  \"formula\": \"%s\",\n  \"capture\": \"%s\",\n  \"connection\": ", id, MB_FORMULA, MB_CAPTURE_WINDOWS);
+    json_escape(file, connection);
+    fputs(",\n  \"model\": ", file);
+    json_escape(file, model && model[0] ? model : "未填型号");
+    fputs(",\n  \"nominalHertz\": ", file);
+    if (has_hz) fprintf(file, "%d", (int)(hz + 0.5));
+    else fputs("null", file);
+    fputs(",\n  \"nominalDPI\": ", file);
+    if (has_dpi) fprintf(file, "%d", (int)(dpi + 0.5));
+    else fputs("null", file);
+    fprintf(file, ",\n  \"total\": %d,\n  \"subscores\": {", score->total);
+    fprintf(file, "\"间隔稳定\": %d", score->stability);
+    if (score->has_wired_long_gap) fprintf(file, ", \"有线长间隔\": %d", score->wired_long_gap);
+    if (score->has_long_gap_large) fprintf(file, ", \"长间隔后大位移\": %d", score->long_gap_large);
+    if (score->has_specification) fprintf(file, ", \"规格符合\": %d", score->specification);
+    fprintf(file, "},\n  \"measuredHertz\": %.4f,\n  \"wiredLongGapCount\": %d,\n  \"longGapLargeMoveCount\": %d,\n  \"durationSeconds\": %.4f,\n  \"version\": \"%s\",\n  \"example\": false\n}\n",
+        score->measured_hz, score->wired_long_gap_count, score->long_gap_large_count, score->duration_seconds, MB_VERSION);
+    fclose(file);
+    char status[1200];
+    char *path_utf8 = wide_to_utf8(path);
+    snprintf(status, sizeof(status), "成绩卡已留在本机：%s。公开页还不会因此自动出现这条。没有上传 dx/dy。%s",
+        path_utf8 ? path_utf8 : "",
+        MB_LEADERBOARD_URL[0] ? "公开排行只供阅读。" : "还没有公开网址。");
+    set_utf8(g_status, status);
+    free(path_utf8);
+    free(model);
+    free(hz_text);
+    free(dpi_text);
+}
+
+static void open_leaderboard(void) {
+    if (MB_LEADERBOARD_URL[0] == 0) {
+        set_utf8(g_status, "还没有公开网址。成绩卡只留在本机，公开页不会因此多出一条。");
+        return;
+    }
+    wchar_t *url = utf8_to_wide(MB_LEADERBOARD_URL);
+    ShellExecuteW(g_window, L"open", url, NULL, NULL, SW_SHOWNORMAL);
+    free(url);
+    set_utf8(g_status, "已打开公开排行。读榜不需要密钥。本程序没有上传这条成绩。");
+}
+
+static void refresh(void) {
+    EnterCriticalSection(&g_lock);
+    int count = g_count;
+    MbReport *copy = NULL;
+    if (count > 0) {
+        copy = (MbReport *)malloc((size_t)count * sizeof(MbReport));
+        if (copy) memcpy(copy, g_reports, (size_t)count * sizeof(MbReport));
+    }
+    wchar_t product[128];
+    wcsncpy(product, g_product, 127);
+    product[127] = 0;
+    unsigned vid = g_vid;
+    unsigned pid = g_pid;
+    LeaveCriticalSection(&g_lock);
+
+    if (product[0]) SetWindowTextW(g_product_label, product);
+    else set_utf8(g_product_label, "产品名：尚未收到报告");
+    char id_text[64];
+    if (vid || pid) snprintf(id_text, sizeof(id_text), "VID %04X", vid);
+    else snprintf(id_text, sizeof(id_text), "VID —");
+    set_utf8(g_vid_label, id_text);
+    if (vid || pid) snprintf(id_text, sizeof(id_text), "PID %04X", pid);
+    else snprintf(id_text, sizeof(id_text), "PID —");
+    set_utf8(g_pid_label, id_text);
+
+    char *hz_text = get_utf8(g_hz);
+    char *distance_text = get_utf8(g_distance);
+    double hz = 0;
+    double distance = 0;
+    int has_hz = parse_positive(hz_text, &hz);
+    int has_distance = parse_positive(distance_text, &distance);
+    int link = (int)SendMessageW(g_link, CB_GETCURSEL, 0, 0);
+    if (link < 0) link = 0;
+    MbScore score;
+    mb_score(copy, copy ? count : 0, has_hz, hz, link, has_distance ? distance : 0, &score);
+    free(copy);
+    free(hz_text);
+    free(distance_text);
+
+    char body[4096];
+    int zeros = 0;
+    if (!score.available) {
+        snprintf(body, sizeof(body),
+            "口径 %s\r\n%s\r\n\r\n报告 %d 笔。零位移、只有按键、只有滚轮的报告都会留下。\r\n空包率 %.2f%%，只显示。\r\n按键 左 %d 右 %d 中 %d 后退 %d 前进 %d\r\n滚轮 净 %d 格，绝对 %d 格\r\n路径计数 %.0f\r\n%s\r\n\r\n提交只把成绩卡留在本机。公开页不会因此自动出现这条。",
+            MB_FORMULA,
+            score.refusal[0] ? score.refusal : "还没有可以出分的记录。",
+            count,
+            score.empty_ratio * 100.0,
+            score.button_presses[0], score.button_presses[1], score.button_presses[2], score.button_presses[3], score.button_presses[4],
+            score.wheel_signed, score.wheel_absolute,
+            score.path_counts,
+            g_raw_state < 0 ? "Raw Input 没有登记成功。" : "时间是采集线程收到报告时的 QPC。");
+    } else {
+        char spec[64];
+        if (score.has_specification) snprintf(spec, sizeof(spec), "%d", score.specification);
+        else snprintf(spec, sizeof(spec), "未计入。%s", score.specification_note);
+        char cpi[160];
+        if (score.cpi < 0) snprintf(cpi, sizeof(cpi), "未填滑动距离，CPI 还没换算。路径计数 %.0f", score.path_counts);
+        else if (score.cpi_held < 0) snprintf(cpi, sizeof(cpi), "按整段路径 %.0f CPI。按住左键再划一段才会单列。路径计数 %.0f", score.cpi, score.path_counts);
+        else snprintf(cpi, sizeof(cpi), "按住左键那段 %.0f CPI。整段路径 %.0f CPI。路径计数 %.0f", score.cpi_held, score.cpi, score.path_counts);
+        char penalty[96];
+        if (score.has_wired_long_gap) snprintf(penalty, sizeof(penalty), "有线长间隔 %d", score.wired_long_gap);
+        else snprintf(penalty, sizeof(penalty), "长间隔后大位移 %d", score.long_gap_large);
+        snprintf(body, sizeof(body),
+            "口径 %s\r\n这一套是%s\r\n总分 %d\r\n短板是%s\r\n间隔稳定 %d\r\n%s\r\n规格符合 %s\r\n\r\n测到 %.0f Hz。这个数只显示，不进入加权。\r\n空包率 %.2f%%，只显示，不进总分。\r\n短间隔后位移抬高 %d 件，只显示，不进总分。\r\n有线长间隔 %d 次。长间隔后大位移 %d 件。\r\n迟到 %d 件，批量到达 %d 件，这两项不进 2.4G 总分。慢速停顿 %d 件，不扣分。\r\n有效移动 %.2f 秒。报告 %d 笔。\r\n%s\r\n按键 左 %d 右 %d 中 %d 后退 %d 前进 %d\r\n滚轮 净 %d 格，绝对 %d 格\r\n\r\n提交只把成绩卡留在本机，不上传 dx/dy。公开页不会因此自动出现这条。",
+            MB_FORMULA, score.set_name, score.total, score.shortcoming, score.stability, penalty, spec,
+            score.measured_hz, score.empty_ratio * 100.0, score.short_gap_count,
+            score.wired_long_gap_count, score.long_gap_large_count, score.late_count, score.batch_count, score.slow_count,
+            score.duration_seconds, count, cpi,
+            score.button_presses[0], score.button_presses[1], score.button_presses[2], score.button_presses[3], score.button_presses[4],
+            score.wheel_signed, score.wheel_absolute);
+    }
+    set_utf8(g_score, body);
+    (void)zeros;
+}
+
+static void on_command(int id) {
+    if (id == ID_START) start_capture();
+    else if (id == ID_STOP) {
+        stop_capture();
+        refresh();
+    } else if (id == ID_SUBMIT) {
+        save_settings();
+        refresh();
+        char *hz_text = get_utf8(g_hz);
+        char *distance_text = get_utf8(g_distance);
+        double hz = 0;
+        double distance = 0;
+        int has_hz = parse_positive(hz_text, &hz);
+        int has_distance = parse_positive(distance_text, &distance);
+        int link = (int)SendMessageW(g_link, CB_GETCURSEL, 0, 0);
+        EnterCriticalSection(&g_lock);
+        int count = g_count;
+        MbReport *copy = count > 0 ? (MbReport *)malloc((size_t)count * sizeof(MbReport)) : NULL;
+        if (copy) memcpy(copy, g_reports, (size_t)count * sizeof(MbReport));
+        LeaveCriticalSection(&g_lock);
+        MbScore score;
+        mb_score(copy, copy ? count : 0, has_hz, hz, link < 0 ? 0 : link, has_distance ? distance : 0, &score);
+        free(copy);
+        free(hz_text);
+        free(distance_text);
+        submit_card(&score);
+    } else if (id == ID_OPEN) {
+        open_leaderboard();
+    }
+}
+
+static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
+    switch (message) {
+    case WM_COMMAND:
+        on_command(LOWORD(wp));
+        return 0;
+    case WM_TIMER:
+        if (g_capturing) refresh();
+        return 0;
+    case WM_DESTROY:
+        save_settings();
+        if (g_capturing) stop_capture();
+        PostQuitMessage(0);
+        return 0;
+    default:
+        return DefWindowProcW(hwnd, message, wp, lp);
+    }
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command, int show) {
+    (void)previous;
+    (void)command;
+    g_instance = instance;
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    InitializeCriticalSection(&g_lock);
+    g_font = CreateFontW(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei");
+    WNDCLASSW window_class;
+    memset(&window_class, 0, sizeof(window_class));
+    window_class.lpfnWndProc = window_proc;
+    window_class.hInstance = instance;
+    window_class.hCursor = LoadCursor(NULL, IDC_ARROW);
+    window_class.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    window_class.lpszClassName = L"MouseBenchWindow";
+    RegisterClassW(&window_class);
+    wchar_t *title = utf8_to_wide("MouseBench  mb-2");
+    g_window = CreateWindowExW(0, L"MouseBenchWindow", title, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 980, 760, NULL, NULL, instance, NULL);
+    free(title);
+    make_text("产品名", 16, 16, 70, 24, 0, 0);
+    g_product_label = make_text("产品名：尚未收到报告", 90, 16, 520, 24, 0, 0);
+    g_vid_label = make_text("VID —", 620, 16, 120, 24, 0, 0);
+    g_pid_label = make_text("PID —", 750, 16, 120, 24, 0, 0);
+    make_text("型号", 16, 52, 48, 24, 0, 0);
+    g_model = make_edit(68, 48, 180, 26, ID_MODEL, 0);
+    make_text("连接", 260, 52, 48, 24, 0, 0);
+    g_link = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 312, 48, 110, 200, g_window, (HMENU)ID_LINK, instance, NULL);
+    SendMessageW(g_link, WM_SETFONT, (WPARAM)g_font, TRUE);
+    const char *links[] = {"未选", "有线", "2.4G", "蓝牙"};
+    for (int i = 0; i < 4; i++) {
+        wchar_t *item = utf8_to_wide(links[i]);
+        SendMessageW(g_link, CB_ADDSTRING, 0, (LPARAM)item);
+        free(item);
+    }
+    SendMessageW(g_link, CB_SETCURSEL, 0, 0);
+    make_text("标称回报率", 436, 52, 88, 24, 0, 0);
+    g_hz = make_edit(528, 48, 80, 26, ID_HZ, ES_NUMBER);
+    make_text("标称 DPI", 620, 52, 72, 24, 0, 0);
+    g_dpi = make_edit(696, 48, 80, 26, ID_DPI, ES_NUMBER);
+    make_text("滑动距离 cm", 16, 88, 100, 24, 0, 0);
+    g_distance = make_edit(120, 84, 80, 26, ID_DISTANCE, 0);
+    make_button("开始采集", 220, 82, 110, 30, ID_START);
+    make_button("停止", 340, 82, 80, 30, ID_STOP);
+    make_button("提交成绩卡", 430, 82, 120, 30, ID_SUBMIT);
+    make_button("打开公开排行", 560, 82, 140, 30, ID_OPEN);
+    g_score = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL, 16, 126, 930, 500, g_window, (HMENU)ID_SCORE, instance, NULL);
+    SendMessageW(g_score, WM_SETFONT, (WPARAM)g_font, TRUE);
+    g_status = make_text("手填的型号、连接、标称回报率和标称 DPI 会记在这台电脑上。提交不会假装已经传到网上。", 16, 640, 930, 48, ID_STATUS, 0);
+    load_settings();
+    refresh();
+    SetTimer(g_window, 1, 250, NULL);
+    ShowWindow(g_window, show);
+    UpdateWindow(g_window);
+    MSG message;
+    while (GetMessageW(&message, NULL, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    DeleteCriticalSection(&g_lock);
+    CoUninitialize();
+    return 0;
+}
