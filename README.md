@@ -32,3 +32,5 @@ bash windows/build-exe.sh
 ```
 
 生成 `.build/MouseBench.exe`。它是 Windows 10/11 x64 图形程序，清单为 `asInvoker`。
+
+**重要：** Windows 程序尚未在真实 Windows 系统和真实鼠标上验证。交付说明见 [WINDOWS_DELIVERY.md](WINDOWS_DELIVERY.md)。
