@@ -18,6 +18,8 @@ cat > /tmp/hide-bridging.yaml << 'EOF'
 EOF
 SDK="$(xcrun --show-sdk-path)"
 mkdir -p .build
+clang -std=c11 -O2 -I windows -o .build/mb-chart-test windows/mb_chart.c windows/mb_chart_test.c windows/mb2.c -lm
+./.build/mb-chart-test
 swiftc -swift-version 5 -target arm64-apple-macos15.0 -sdk "$SDK" -vfsoverlay /tmp/hide-bridging.yaml \
   -module-name MouseBenchCore \
   -emit-module -emit-module-path .build/MouseBenchCore.swiftmodule \

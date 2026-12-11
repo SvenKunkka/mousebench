@@ -300,11 +300,18 @@ public enum DualMath {
     }
 
     public static func shifted(_ reports: [HIDReport], offsetMs: Double) -> [HIDReport] {
-        let delta = Int64((offsetMs * 1_000_000).rounded())
-        return reports.map { report in
+        let scaled = (offsetMs * 1_000_000).rounded()
+        guard scaled.isFinite, scaled > Double(Int64.min), scaled < Double(Int64.max) else { return reports }
+        let delta = Int64(scaled)
+        var shifted: [HIDReport] = []
+        shifted.reserveCapacity(reports.count)
+        for report in reports {
+            let (value, overflow) = report.timeNs.addingReportingOverflow(delta)
+            guard !overflow, value >= 0, value <= Int64.max - 3_100_000_000 else { return reports }
             var copy = report
-            copy.timeNs += delta
-            return copy
+            copy.timeNs = value
+            shifted.append(copy)
         }
+        return shifted
     }
 }

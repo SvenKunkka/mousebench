@@ -10,14 +10,17 @@ public enum DiagnosisLabel: String, Equatable, Sendable, CaseIterable {
 
 public struct DiagnosisEvent: Equatable, Sendable {
     public var index: Int
+    /// 这件事对应的那一段间隔，记在间隔末尾那一笔的下标上。长间隔后大位移里它可能早于 index。
+    public var gapIndex: Int
     public var timeNs: Int64
     public var label: DiagnosisLabel
     public var intervalMs: Double
     public var dx: Int32
     public var dy: Int32
 
-    public init(index: Int, timeNs: Int64, label: DiagnosisLabel, intervalMs: Double, dx: Int32, dy: Int32) {
+    public init(index: Int, gapIndex: Int? = nil, timeNs: Int64, label: DiagnosisLabel, intervalMs: Double, dx: Int32, dy: Int32) {
         self.index = index
+        self.gapIndex = gapIndex ?? index
         self.timeNs = timeNs
         self.label = label
         self.intervalMs = intervalMs
@@ -173,7 +176,8 @@ public enum Analyzer {
         var cursor = index
         while cursor < reports.count {
             let elapsed = Double(reports[cursor].timeNs - openedAt) / 1_000_000
-            if elapsed > 8 { break }
+            // 空档之后的第一笔总要看，空档再长也一样。再往后的只看到空档打开后 8 ms。
+            if cursor > index && elapsed > 8 { break }
             if elapsed >= 0.8 {
                 let dx = Int(reports[cursor].dx)
                 let dy = Int(reports[cursor].dy)
@@ -185,6 +189,7 @@ public enum Analyzer {
                     if baseline > 0 && Double(abs(value)) >= 6 * baseline {
                         return DiagnosisEvent(
                             index: cursor,
+                            gapIndex: index,
                             timeNs: reports[cursor].timeNs,
                             label: .longGapLargeMove,
                             intervalMs: gap,

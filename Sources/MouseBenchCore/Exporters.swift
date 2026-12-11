@@ -2,7 +2,7 @@ import Foundation
 
 public enum Exporters {
     public static func csv(reports: [HIDReport]) -> String {
-        var lines = ["time_ns,time_ms,dx,dy,wheel,buttons,zero_displacement,device_name,vendor_id,product_id,transport,x_cumulative,y_cumulative"]
+        var lines = ["time_ns,time_ms,dx,dy,wheel,buttons,zero_displacement,device_name,vendor_id,product_id,transport,device_key,x_cumulative,y_cumulative"]
         let origin = ReportClock.origin(of: reports)
         var x = 0
         var y = 0
@@ -21,6 +21,7 @@ public enum Exporters {
                 String(report.vendorID),
                 String(report.productID),
                 csvEscape(report.transport.rawValue),
+                csvEscape(report.deviceKey),
                 String(x),
                 String(y),
             ]
@@ -205,7 +206,7 @@ public enum Exporters {
     }
 
     private static func csvEscape(_ text: String) -> String {
-        if text.contains(",") || text.contains("\"") {
+        if text.contains(",") || text.contains("\"") || text.contains(where: \.isNewline) {
             return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         return text

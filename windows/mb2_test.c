@@ -201,8 +201,124 @@ static void test_scores(void) {
     free(unset_reports);
 }
 
+/* 间隔稳定只看连续移动里的间隔。停顿、微动空档、已经由长间隔子分计过的那一段，都不再压低它。 */
+static void test_stability_sample(void) {
+    /* 1. 慢速停顿 150 ms：不扣分，停多久都一样。 */
+    int cap = 20000 + 8 + 2 + 80 + 4000;
+    int64_t *dt = (int64_t *)calloc((size_t)cap, sizeof(int64_t));
+    int32_t *dx = (int32_t *)calloc((size_t)cap, sizeof(int32_t));
+    int n = 0;
+    for (int i = 0; i < 20000; i++) { dt[n] = 125000; dx[n] = 13; n++; }
+    for (int i = 0; i < 8; i++) { dt[n] = 125000; dx[n] = 1; n++; }
+    dt[n] = 150000000; dx[n] = 1; n++;
+    dt[n] = 125000; dx[n] = 1; n++;
+    for (int i = 0; i < 80; i++) { dt[n] = 125000; dx[n] = 0; n++; }
+    for (int i = 0; i < 4000; i++) { dt[n] = 125000; dx[n] = 13; n++; }
+    MbReport *paused = from_steps(dt, dx, n);
+    MbScore score;
+    mb_score(paused, n, 1, 8000, MB_WIRED, 0, &score);
+    expect_int(score.slow_count, 1, "150 ms slow pause is labelled");
+    expect_int(score.wired_long_gap_count, 0, "slow pause is not a wired long gap");
+    expect_int(score.stability, 10000, "slow pause does not lower stability (wired)");
+    expect_int(score.total, 10000, "slow pause total (wired)");
+    mb_score(paused, n, 1, 8000, MB_RADIO, 0, &score);
+    expect_int(score.stability, 10000, "slow pause does not lower stability (2.4G)");
+    expect_int(score.total, 10000, "slow pause total (2.4G)");
+    free(paused);
+    free(dt);
+    free(dx);
+
+    /* 2. 有线：一次 100 ms 长间隔只扣「有线长间隔」，总分仍是 8500，间隔多长都一样。 */
+    cap = 20001 + 1;
+    dt = (int64_t *)calloc((size_t)cap, sizeof(int64_t));
+    dx = (int32_t *)calloc((size_t)cap, sizeof(int32_t));
+    n = 0;
+    for (int i = 0; i < 20001; i++) {
+        dt[n] = 125000; dx[n] = 13; n++;
+        if (i == 40) { dt[n] = 100000000; dx[n] = 13; n++; }
+    }
+    MbReport *gap = from_steps(dt, dx, n);
+    mb_score(gap, n, 1, 8000, MB_WIRED, 0, &score);
+    expect_int(score.wired_long_gap_count, 1, "100 ms wired gap count");
+    expect_int(score.wired_long_gap, 5000, "100 ms wired gap score");
+    expect_int(score.stability, 10000, "wired long gap is not counted again in stability");
+    expect_int(score.total, 8500, "100 ms wired gap total");
+    free(gap);
+    free(dt);
+    free(dx);
+
+    /* 3. 2.4G：一次长间隔后大位移只扣那一项，采集只有两秒多时总分也是 7500。 */
+    cap = 8 + 1 + 20000;
+    dt = (int64_t *)calloc((size_t)cap, sizeof(int64_t));
+    dx = (int32_t *)calloc((size_t)cap, sizeof(int32_t));
+    for (int i = 0; i < cap; i++) { dt[i] = 125000; dx[i] = 13; }
+    dt[8] = 7397500;
+    dx[8] = 701;
+    MbReport *radio = from_steps(dt, dx, cap);
+    mb_score(radio, cap, 1, 8000, MB_RADIO, 0, &score);
+    expect_int(score.long_gap_large_count, 1, "short 2.4G record large count");
+    expect_int(score.long_gap_large, 5000, "short 2.4G record large score");
+    expect_int(score.stability, 10000, "large-move gap is not counted again in stability");
+    expect_int(score.total, 7500, "short 2.4G record total");
+    free(radio);
+    free(dt);
+    free(dx);
+
+    /* 4. 微动空档：两端都只有 1 count，后面 8 ms 内又快起来，所以不算慢速停顿，但也不压低间隔稳定。 */
+    cap = 300 * 24;
+    dt = (int64_t *)calloc((size_t)cap, sizeof(int64_t));
+    dx = (int32_t *)calloc((size_t)cap, sizeof(int32_t));
+    n = 0;
+    for (int round = 0; round < 300; round++) {
+        for (int i = 0; i < 20; i++) { dt[n] = 1000000; dx[n] = 13; n++; }
+        dt[n] = 1000000; dx[n] = 1; n++;
+        dt[n] = 3000000; dx[n] = 1; n++;
+        dt[n] = 2000000; dx[n] = 1; n++;
+        dt[n] = 1000000; dx[n] = 2; n++;
+    }
+    MbReport *crawl = from_steps(dt, dx, n);
+    mb_score(crawl, n, 1, 1000, MB_WIRED, 0, &score);
+    expect_int(score.slow_count, 0, "micro gaps followed by faster movement are not slow pauses");
+    expect_int(score.wired_long_gap_count, 0, "micro gaps are below the wired threshold");
+    expect_int(score.stability, 10000, "micro gaps do not lower stability");
+    expect_int(score.total, 10000, "micro gaps total");
+    free(crawl);
+    free(dt);
+    free(dx);
+}
+
+/* 长间隔后大位移：空档超过 8 ms 时，空档之后的第一笔照样要看。 */
+static void test_large_move_after_gap_over_8ms(void) {
+    int count = 10001;
+    int64_t *dt = (int64_t *)calloc((size_t)count, sizeof(int64_t));
+    int32_t *dx = (int32_t *)calloc((size_t)count, sizeof(int32_t));
+    for (int i = 0; i < count; i++) { dt[i] = 1000000; dx[i] = 13; }
+    /* 13 ms 没有报告，下一笔带着这 13 ms 的位移一起到。 */
+    dt[3000] = 13000000;
+    dx[3000] = 169;
+    MbReport *dropped = from_steps(dt, dx, count);
+    MbScore score;
+    mb_score(dropped, count, 1, 1000, MB_RADIO, 0, &score);
+    expect_int(score.long_gap_large_count, 1, "13 ms gap then 13x move is one large move");
+    expect_int(score.long_gap_large, 5000, "13 ms gap large score");
+    expect_int(score.stability, 10000, "13 ms gap stability");
+    expect_int(score.total, 7500, "13 ms gap total");
+    free(dropped);
+    /* 对照：同样 13 ms 的空档，之后位移照常，不算大位移。 */
+    dx[3000] = 13;
+    MbReport *plain = from_steps(dt, dx, count);
+    mb_score(plain, count, 1, 1000, MB_RADIO, 0, &score);
+    expect_int(score.long_gap_large_count, 0, "13 ms gap with a normal move is not a large move");
+    expect_int(score.total, 10000, "13 ms gap with a normal move total");
+    free(plain);
+    free(dt);
+    free(dx);
+}
+
 int main(void) {
     test_scores();
+    test_stability_sample();
+    test_large_move_after_gap_over_8ms();
     if (failures == 0) {
         printf("mb2 tests passed\n");
         return 0;

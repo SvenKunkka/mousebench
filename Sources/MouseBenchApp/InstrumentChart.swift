@@ -189,26 +189,28 @@ final class PlotNSView: NSView {
         stroke(secondary, color: Ink.steel, xPix: xPix, yPix: yPix)
 
         let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .medium)
-        var labels = 0
-        for marker in markers where range.contains(marker.timeMs) {
+        var laneEnds = [CGFloat](repeating: plotLeft, count: 3)
+        var hiddenLabels = 0
+        for marker in markers.filter({ range.contains($0.timeMs) }).sorted(by: { $0.timeMs < $1.timeMs }) {
             let x = xPix(marker.timeMs)
-            let color = marker.strong ? Ink.mark : Ink.line
-            color.setStroke()
+            (marker.strong ? Ink.mark : Ink.line).setStroke()
             let line = NSBezierPath()
             line.move(to: NSPoint(x: x, y: plotTop))
             line.line(to: NSPoint(x: x, y: plotTop + plotHeight))
             line.lineWidth = marker.strong ? 1.2 : 0.6
             line.stroke()
-            if marker.strong || labels < 4 {
-                let text = marker.text as NSString
-                var originX = x + 4
-                if originX > bounds.width - 140 { originX = x - 136 }
-                text.draw(at: NSPoint(x: originX, y: plotTop + 4), withAttributes: [
-                    .font: font,
-                    .foregroundColor: marker.strong ? Ink.brass : Ink.muted,
-                ])
-                labels += 1
-            }
+            let text = marker.text as NSString
+            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: marker.strong ? Ink.brass : Ink.muted]
+            let width = text.size(withAttributes: attrs).width
+            let originX = max(plotLeft, min(x + 4, plotLeft + plotWidth - width))
+            if let lane = laneEnds.indices.first(where: { originX >= laneEnds[$0] + 4 }) {
+                text.draw(at: NSPoint(x: originX, y: plotTop + 4 + CGFloat(lane) * 15), withAttributes: attrs)
+                laneEnds[lane] = originX + width
+            } else { hiddenLabels += 1 }
+        }
+        if hiddenLabels > 0 {
+            let hint = "另有 \(hiddenLabels) 个事件，放大或从事件列表定位" as NSString
+            hint.draw(at: NSPoint(x: plotLeft + 4, y: plotTop + plotHeight - 17), withAttributes: [.font: font, .foregroundColor: Ink.muted])
         }
         if points.isEmpty && secondary.isEmpty {
             drawEmpty()
@@ -221,7 +223,7 @@ final class PlotNSView: NSView {
         var high = [Double](repeating: -.greatestFiniteMagnitude, count: columns)
         var seen = [Bool](repeating: false, count: columns)
         for point in series where range.contains(point.timeMs) {
-            let column = Int(xPix(point.timeMs) - plotLeft)
+            let column = min(columns - 1, Int(xPix(point.timeMs) - plotLeft))
             guard column >= 0 && column < columns else { continue }
             seen[column] = true
             low[column] = min(low[column], point.value)

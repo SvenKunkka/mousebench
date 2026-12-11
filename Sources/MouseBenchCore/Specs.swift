@@ -374,7 +374,7 @@ public struct LocalBenchStore: Sendable {
 
     public static func applicationSupport() -> URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/MouseBench", isDirectory: true)
+            .appendingPathComponent("Library/Application Support/MouseBench-R2", isDirectory: true)
     }
 
     public func loadScores() -> [ScoreRecord] {

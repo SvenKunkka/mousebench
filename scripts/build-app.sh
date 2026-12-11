@@ -1,5 +1,5 @@
 #!/bin/bash
-# 编出 MouseBench.app，最低系统 macOS 15，装到 ~/Applications。不改 MouseLab.app。
+# 构建 MouseBench.app，最低系统 macOS 15。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 "$(dirname "$0")/test.sh"
@@ -12,7 +12,9 @@ swiftc -parse-as-library -swift-version 5 -target arm64-apple-macos15.0 -sdk "$S
   -o .build/MouseBench \
   Sources/MouseBenchApp/*.swift
 
-STAGE="$(mktemp -d)/MouseBench.app"
+stage_dir="$(mktemp -d)"
+trap 'rm -rf "$stage_dir"' EXIT
+STAGE="$stage_dir/MouseBench.app"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Frameworks" "$STAGE/Contents/Resources"
 cp .build/MouseBench "$STAGE/Contents/MacOS/MouseBench"
 cp .build/libMouseBenchCore.dylib "$STAGE/Contents/Frameworks/libMouseBenchCore.dylib"
@@ -22,15 +24,11 @@ printf 'APPL????' > "$STAGE/Contents/PkgInfo"
 codesign --force --sign - "$STAGE/Contents/Frameworks/libMouseBenchCore.dylib"
 codesign --force --sign - "$STAGE"
 
-DEST="${HOME}/Applications/MouseBench.app"
-rm -rf "$DEST"
-mkdir -p "${HOME}/Applications"
+DEST="${MOUSEBENCH_DEST:-$(pwd)/.build/MouseBench.app}"
+if [ -e "$DEST" ]; then echo "Destination exists; refusing to overwrite: $DEST" >&2; exit 1; fi
+mkdir -p "$(dirname "$DEST")"
 cp -R "$STAGE" "$DEST"
 codesign --force --sign - "$DEST"
-echo "installed $DEST"
+echo "built $DEST"
 vtool -show-build "$DEST/Contents/MacOS/MouseBench"
 plutil -extract CFBundleName raw "$DEST/Contents/Info.plist"
-plutil -extract LSMinimumSystemVersion raw "$DEST/Contents/Info.plist"
-if [ -d "${HOME}/Applications/MouseLab.app" ]; then
-  plutil -extract CFBundleName raw "${HOME}/Applications/MouseLab.app/Contents/Info.plist"
-fi

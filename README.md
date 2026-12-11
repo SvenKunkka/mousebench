@@ -14,9 +14,11 @@
 
 ## 下载安装
 
+GitHub Releases 当前提供 2.0.0 安装包。要使用本仓库的 Fixed R2（2.0.1），请按下方命令构建。
+
 ### Windows 10/11 x64
 
-从 [Releases](https://github.com/SvenKunkka/mousebench/releases) 下载 `MouseBench.exe`，直接运行。不需要安装，不需要管理员权限。
+从 [Releases](https://github.com/SvenKunkka/mousebench/releases) 下载已发布的 `MouseBench.exe`，直接运行。不需要安装，不需要管理员权限。
 
 **重要：** Windows 程序尚未在真实 Windows 系统和真实鼠标上验证。交付说明见 [WINDOWS_DELIVERY.md](WINDOWS_DELIVERY.md)。
 
@@ -35,7 +37,7 @@ bash scripts/test.sh
 bash scripts/build-app.sh
 ```
 
-`scripts/test.sh` 编译分析核心并运行单元测试，同时编译 Windows 计分的 C 测试。`scripts/build-app.sh` 会先跑测试，再把 `MouseBench.app` 装到 `~/Applications/MouseBench.app`。
+`scripts/test.sh` 编译分析核心并运行单元测试，同时编译 Windows 计分的 C 测试。`scripts/build-app.sh` 会先跑测试，再生成 `.build/MouseBench.app`。可用 `MOUSEBENCH_DEST` 指定空的目标路径。
 
 ### Mac 交叉编译 Windows 程序
 
@@ -46,3 +48,10 @@ bash windows/build-exe.sh
 ```
 
 生成 `.build/MouseBench.exe`。它是 Windows 10/11 x64 图形程序，清单为 `asInvoker`。
+
+## Fixed R2（2.0.1）
+
+- Windows 采集停止后可查看轨迹和间隔图，并导出原始 CSV。设备身份在单鼠采集时锁定，混合采集保留图表和数据导出。
+- macOS 支持回读 MouseBench 原生 CSV 并校验输入时间。间隔图对异常标签做分行处理。
+- 评分仍标记 mb-2。R2 修正了微动停顿及长间隔的重复扣分，成绩卡用 2.0.1 区分。R2 的本地成绩与旧版分目录存放，分别位于 macOS 的 `~/Library/Application Support/MouseBench-R2` 和 Windows 的 `%LOCALAPPDATA%\MouseBench-R2`。
+- Windows x64 已交叉编译，共享图表与数据逻辑已在 macOS 跑过回归。Windows 窗口和物理设备仍待目标系统测试。

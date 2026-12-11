@@ -29,6 +29,13 @@ static int magnitude(const MbReport *report) {
     return abs((int)report->dx) + abs((int)report->dy);
 }
 
+/* 单轴最多走了几个 count。两端都不超过 1 时，中间几拍没有报告不能说明定时有问题。 */
+static int axis_peak(const MbReport *report) {
+    int ax = abs((int)report->dx);
+    int ay = abs((int)report->dy);
+    return ax > ay ? ax : ay;
+}
+
 static int moving(const MbReport *reports, int count, int index) {
     if (index <= 0 || index >= count) return 0;
     if (magnitude(&reports[index]) >= 1 || magnitude(&reports[index - 1]) >= 1) return 1;
@@ -144,6 +151,7 @@ static int push_event(MbEvent **events, int *count, int *capacity, MbEvent event
 static MbEvent make_event(const MbReport *reports, int index, int label, double gap) {
     MbEvent event;
     event.index = index;
+    event.gap_index = index;
     event.label = label;
     event.interval_ms = gap;
     event.dx = reports[index].dx;
@@ -168,7 +176,8 @@ static int find_large(const MbReport *reports, int count, int index, double gap,
     int64_t opened = reports[index - 1].time_ns;
     for (int cursor = index; cursor < count; cursor++) {
         double elapsed = (double)(reports[cursor].time_ns - opened) / 1000000.0;
-        if (elapsed > 8) break;
+        /* 空档之后的第一笔总要看，空档再长也一样。再往后的只看到空档打开后 8 ms。 */
+        if (cursor > index && elapsed > 8) break;
         if (elapsed < 0.8) continue;
         int dx = (int)reports[cursor].dx;
         int dy = (int)reports[cursor].dy;
@@ -180,6 +189,7 @@ static int find_large(const MbReport *reports, int count, int index, double gap,
         double baseline = nearby_median(reports, cursor, axis_x, expected);
         if (baseline > 0 && (double)abs(value) >= 6.0 * baseline) {
             *out = make_event(reports, cursor, MB_LONG, gap);
+            out->gap_index = index;
             return 1;
         }
     }
@@ -416,8 +426,12 @@ void mb_score(const MbReport *reports, int count, int has_nominal, double nomina
     int event_count = 0;
     mb_diagnose(reports, count, has_nominal, nominal_hz, &events, &event_count);
     uint8_t *slow = (uint8_t *)calloc((size_t)(count > 0 ? count : 1), 1);
+    uint8_t *large_gap = (uint8_t *)calloc((size_t)(count > 0 ? count : 1), 1);
     for (int i = 0; i < event_count; i++) {
-        if (events[i].label == MB_LONG) out->long_gap_large_count++;
+        if (events[i].label == MB_LONG) {
+            out->long_gap_large_count++;
+            if (large_gap && events[i].gap_index >= 0 && events[i].gap_index < count) large_gap[events[i].gap_index] = 1;
+        }
         else if (events[i].label == MB_SHORT) out->short_gap_count++;
         else if (events[i].label == MB_LATE) out->late_count++;
         else if (events[i].label == MB_BATCH) out->batch_count++;
@@ -435,8 +449,12 @@ void mb_score(const MbReport *reports, int count, int has_nominal, double nomina
     double threshold = period_ms * 8.0;
     if (threshold < 1.0) threshold = 1.0;
 
+    int radio_like = link == MB_RADIO || link == MB_BLUETOOTH;
     double *intervals = (double *)malloc((size_t)(count > 1 ? count - 1 : 1) * sizeof(double));
     int interval_count = 0;
+    /* 间隔稳定只看连续移动里的间隔。慢速停顿不扣分；已经由本套长间隔子分计过的那一段不再重复计入。 */
+    double *steady = (double *)malloc((size_t)(count > 1 ? count - 1 : 1) * sizeof(double));
+    int steady_count = 0;
     int64_t duration_ns = 0;
     int moving_reports = 0;
     int meaningful = 0;
@@ -447,6 +465,11 @@ void mb_score(const MbReport *reports, int count, int has_nominal, double nomina
         double ms = (double)dt / 1000000.0;
         if (ms > 0 && intervals) intervals[interval_count++] = ms;
         if (slow && slow[index]) continue;
+        /* 两端单轴都不超过 1 count 的空档是微动：传感器在中间那几拍本来就可能没有数可报。
+           它和慢速停顿一样对待，不算长间隔，不计入有效移动，也不拿来衡量定时。 */
+        int micro = (ms >= 1.5 * period_ms || ms >= 1.5) && axis_peak(&reports[index - 1]) <= 1 && axis_peak(&reports[index]) <= 1;
+        if (micro) continue;
+        if (ms > 0 && steady && !(radio_like && large_gap && large_gap[index])) steady[steady_count++] = ms;
         if (ms + 1e-12 >= threshold) out->wired_long_gap_count++;
         if (dt > 0) duration_ns += dt;
         if (seen) {
@@ -463,38 +486,49 @@ void mb_score(const MbReport *reports, int count, int has_nominal, double nomina
         }
     }
     free(slow);
+    free(large_gap);
     free(seen);
     out->duration_seconds = (double)duration_ns / 1000000000.0;
     int too_short = duration_ns < 2000000000LL || interval_count == 0;
     double ratio = moving_reports == 0 ? 0 : (double)meaningful / (double)moving_reports;
     int almost_still = moving_reports > 0 && ratio < 0.05;
-    if (too_short || almost_still || !intervals) {
+    if (too_short || almost_still || !intervals || !steady) {
         snprintf(out->refusal, sizeof(out->refusal), "%s", "记录不够，不出分");
         free(intervals);
+        free(steady);
         return;
     }
 
-    double *sorted = (double *)malloc((size_t)interval_count * sizeof(double));
-    if (!sorted) {
-        free(intervals);
-        snprintf(out->refusal, sizeof(out->refusal), "%s", "记录不够，不出分");
-        return;
-    }
-    memcpy(sorted, intervals, (size_t)interval_count * sizeof(double));
-    qsort(sorted, (size_t)interval_count, sizeof(double), cmp_double);
-    double median = type7(sorted, interval_count, 0.5);
-    double p99 = type7(sorted, interval_count, 0.99);
-    free(sorted);
-    double sum = 0;
-    for (int i = 0; i < interval_count; i++) sum += intervals[i];
-    double mean = sum / (double)interval_count;
-    double deviation = sample_deviation(intervals, interval_count, mean);
+    /* 测到的回报率仍然用全部移动间隔的中位数。 */
+    qsort(intervals, (size_t)interval_count, sizeof(double), cmp_double);
+    double median = type7(intervals, interval_count, 0.5);
     free(intervals);
-    double cv = mean > 0 ? deviation / mean : 0;
-    double stability_ratio = 1;
-    if (median > 0 && p99 > 1.5 * median) stability_ratio *= (1.5 * median) / p99;
-    if (cv > 0.15) stability_ratio *= 0.15 / cv;
     double measured = median > 0 ? 1000.0 / median : 0;
+
+    /* 有线：计进「有线长间隔」的那一段不再进间隔稳定。门槛取标称门槛和 8 倍实测中位间隔里较大的一个，
+       标称填错时不会把正常间隔也拿掉。2.4G 和蓝牙：引出「长间隔后大位移」的那一段已经在上面拿掉了。 */
+    if (!radio_like) {
+        double long_cut = threshold > 8.0 * median ? threshold : 8.0 * median;
+        int kept = 0;
+        for (int i = 0; i < steady_count; i++) {
+            if (steady[i] + 1e-12 < long_cut) steady[kept++] = steady[i];
+        }
+        steady_count = kept;
+    }
+    double stability_ratio = 1;
+    if (steady_count >= 2) {
+        double sum = 0;
+        for (int i = 0; i < steady_count; i++) sum += steady[i];
+        double mean = sum / (double)steady_count;
+        double deviation = sample_deviation(steady, steady_count, mean);
+        double cv = mean > 0 ? deviation / mean : 0;
+        qsort(steady, (size_t)steady_count, sizeof(double), cmp_double);
+        double steady_median = type7(steady, steady_count, 0.5);
+        double p99 = type7(steady, steady_count, 0.99);
+        if (steady_median > 0 && p99 > 1.5 * steady_median) stability_ratio *= (1.5 * steady_median) / p99;
+        if (cv > 0.15) stability_ratio *= 0.15 / cv;
+    }
+    free(steady);
     int stability = unit_points(stability_ratio);
     int wired_score = penalty_score(out->wired_long_gap_count);
     int large_score = penalty_score(out->long_gap_large_count);
@@ -507,7 +541,6 @@ void mb_score(const MbReport *reports, int count, int has_nominal, double nomina
         snprintf(out->specification_note, sizeof(out->specification_note), "%s", "规格未填，这一项没有计入");
     }
 
-    int radio_like = link == MB_RADIO || link == MB_BLUETOOTH;
     int weights[3];
     int values[3];
     const char *names[3];

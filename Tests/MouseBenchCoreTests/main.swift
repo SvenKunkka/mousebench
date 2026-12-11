@@ -556,6 +556,87 @@ func withSlowPause() -> [HIDReport] {
     return sequence(steps)
 }
 
+/// 间隔稳定只看连续移动里的间隔。停顿、微动空档、已经由长间隔子分计过的那一段，都不再压低它。
+/// 四组数据和 windows/mb2_test.c 的 test_stability_sample 逐笔相同。
+func testStabilitySampleSkipsPausesAndScoredGaps() {
+    let steady = (Int64(125_000), Int32(13))
+    let crawl = (Int64(125_000), Int32(1))
+
+    // 1. 慢速停顿 150 ms：不扣分，停多久都一样。
+    var pausedSteps: [(Int64, Int32)] = Array(repeating: steady, count: 20_000)
+    pausedSteps.append(contentsOf: Array(repeating: crawl, count: 8))
+    pausedSteps.append((150_000_000, 1))
+    pausedSteps.append(crawl)
+    pausedSteps.append(contentsOf: Array(repeating: (Int64(125_000), Int32(0)), count: 80))
+    pausedSteps.append(contentsOf: Array(repeating: steady, count: 4_000))
+    let pausedReports = sequence(pausedSteps)
+    let pausedWired = BenchScoreMath.evaluate(reports: pausedReports, nominalHertz: 8000, connection: .wired)
+    Check.eq(pausedWired.eventCounts.slowPause, 1)
+    Check.eq(pausedWired.wiredLongGapCount, 0)
+    Check.eq(pausedWired.stability, 10000)
+    Check.eq(pausedWired.total, 10000)
+    let pausedRadio = BenchScoreMath.evaluate(reports: pausedReports, nominalHertz: 8000, connection: .radio)
+    Check.eq(pausedRadio.stability, 10000)
+    Check.eq(pausedRadio.total, 10000)
+
+    // 2. 有线：一次 100 ms 长间隔只扣「有线长间隔」，总分仍是 8500，间隔多长都一样。
+    var gapSteps: [(Int64, Int32)] = []
+    for index in 0..<20_001 {
+        gapSteps.append(steady)
+        if index == 40 {
+            gapSteps.append((100_000_000, 13))
+        }
+    }
+    let longGap = BenchScoreMath.evaluate(reports: sequence(gapSteps), nominalHertz: 8000, connection: .wired)
+    Check.eq(longGap.wiredLongGapCount, 1)
+    Check.eq(longGap.wiredLongGap, 5000)
+    Check.eq(longGap.stability, 10000)
+    Check.eq(longGap.total, 8500)
+
+    // 3. 2.4G：一次长间隔后大位移只扣那一项，采集只有两秒多时总分也是 7500。
+    var radioSteps: [(Int64, Int32)] = Array(repeating: steady, count: 8)
+    radioSteps.append((7_397_500, 701))
+    radioSteps.append(contentsOf: Array(repeating: steady, count: 20_000))
+    let shortRadio = BenchScoreMath.evaluate(reports: sequence(radioSteps), nominalHertz: 8000, connection: .radio)
+    Check.eq(shortRadio.eventCounts.longGapLargeMove, 1)
+    Check.eq(shortRadio.longGapLarge, 5000)
+    Check.eq(shortRadio.stability, 10000)
+    Check.eq(shortRadio.total, 7500)
+
+    // 4. 微动空档：两端都只有 1 count，后面 8 ms 内又快起来，所以不算慢速停顿，但也不压低间隔稳定。
+    var crawlSteps: [(Int64, Int32)] = []
+    for _ in 0..<300 {
+        crawlSteps.append(contentsOf: Array(repeating: (Int64(1_000_000), Int32(13)), count: 20))
+        crawlSteps.append((1_000_000, 1))
+        crawlSteps.append((3_000_000, 1))
+        crawlSteps.append((2_000_000, 1))
+        crawlSteps.append((1_000_000, 2))
+    }
+    let crawling = BenchScoreMath.evaluate(reports: sequence(crawlSteps), nominalHertz: 1000, connection: .wired)
+    Check.eq(crawling.eventCounts.slowPause, 0)
+    Check.eq(crawling.wiredLongGapCount, 0)
+    Check.eq(crawling.stability, 10000)
+    Check.eq(crawling.total, 10000)
+}
+
+/// 长间隔后大位移：空档超过 8 ms 时，空档之后的第一笔照样要看。
+/// 数据和 windows/mb2_test.c 的 test_large_move_after_gap_over_8ms 逐笔相同。
+func testLargeMoveAfterGapOverEightMilliseconds() {
+    var steps: [(Int64, Int32)] = Array(repeating: (Int64(1_000_000), Int32(13)), count: 10_001)
+    // 13 ms 没有报告，下一笔带着这 13 ms 的位移一起到。
+    steps[3000] = (13_000_000, 169)
+    let dropped = BenchScoreMath.evaluate(reports: sequence(steps), nominalHertz: 1000, connection: .radio)
+    Check.eq(dropped.eventCounts.longGapLargeMove, 1)
+    Check.eq(dropped.longGapLarge, 5000)
+    Check.eq(dropped.stability, 10000)
+    Check.eq(dropped.total, 7500)
+    // 对照：同样 13 ms 的空档，之后位移照常，不算大位移。
+    steps[3000] = (13_000_000, 13)
+    let plain = BenchScoreMath.evaluate(reports: sequence(steps), nominalHertz: 1000, connection: .radio)
+    Check.eq(plain.eventCounts.longGapLargeMove, 0)
+    Check.eq(plain.total, 10000)
+}
+
 func scoreRecord(total: Int, model: String = "M3", link: String = "有线", hertz: Int? = 1000, formula: String = "mb-2") -> ScoreRecord {
     ScoreRecord(
         id: UUID(),
@@ -701,6 +782,34 @@ func testBootMouseDescriptorAndWindowsFileIfPresent() {
     Check.ok(outcome.reports.contains { $0.dx != 0 || $0.dy != 0 }, "真实 HTML 有位移")
 }
 
+func testCSVRobustnessAndRoundTrip() {
+    for bad in ["NaN", "Inf", "-Inf", "1e99", "9223372036854.776"] {
+        let result = Importers.mouseTesterCSV("Time (ms),xCount,yCount\n\(bad),0,0\n")
+        Check.ok(!result.succeeded && (result.failureReason?.contains("第 2 行") ?? false), "invalid time \(bad)")
+    }
+    let reports = [HIDReport(timeNs: 123456789012345, dx: 0, dy: 0, wheel: -2, buttons: 3, deviceName: "中文,\"鼠标\"\n第二行", vendorID: 1234, productID: 55, transport: .bluetooth, deviceKey: "key,\"a\"")]
+    let result = Importers.mouseTesterCSV(Exporters.csv(reports: reports))
+    Check.eq(result.reports, reports)
+    let invalidHTML = "Plotly.newPlot('x', [{\"name\":\"dx\",\"x\":[1],\"y\":[1e100]},{\"name\":\"dy\",\"x\":[1],\"y\":[0]}])"
+    Check.ok(!Importers.windowsHTML(invalidHTML).succeeded, "HTML overflow rejected")
+    Check.ok(!Importers.mouseLabLog("[9999999999999999999999999999 ms] Delta -> X: 1, Y: 2").succeeded, "log overflow rejected")
+}
+
+func testWindowsCSVFixture() {
+    guard let text = try? String(contentsOfFile: ".build/windows-fixture.csv", encoding: .utf8) else { Check.ok(false, "Windows CSV fixture missing"); return }
+    let result = Importers.mouseTesterCSV(text)
+    Check.ok(result.succeeded, result.failureReason ?? "Windows CSV")
+    guard result.reports.count == 2 else { Check.ok(false, "Windows CSV count"); return }
+    let first = result.reports[0], second = result.reports[1]
+    Check.eq(first.deviceName, "中文,\"鼠标\"")
+    Check.eq(first.deviceKey, "0x7b")
+    Check.eq(second.timeNs, 123456789012345)
+    Check.eq(second.dx, 2); Check.eq(second.dy, -3); Check.eq(second.wheel, 1); Check.eq(second.buttons, 5)
+    Check.eq(second.vendorID, 42); Check.eq(second.productID, 77); Check.eq(second.deviceKey, "0x1c8")
+}
+
+testWindowsCSVFixture()
+testCSVRobustnessAndRoundTrip()
 testPercentileType7IsLocked()
 testLongGapThenLargeMoveLockPoint()
 testShortGapElevatedMoveIsNotTheLargeMoveClass()
@@ -713,6 +822,8 @@ testNominalSnapUsesTheFasterStretch()
 testCPIAngleButtonsWheelAndDual()
 testImportsAndExport()
 testScoresLockTheFormula()
+testStabilitySampleSkipsPausesAndScoredGaps()
+testLargeMoveAfterGapOverEightMilliseconds()
 testRankingOrdersTheSameSpec()
 testSpecMatchOrderAndStore()
 testBootMouseDescriptorAndWindowsFileIfPresent()

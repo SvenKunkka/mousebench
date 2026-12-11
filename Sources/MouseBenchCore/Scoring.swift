@@ -83,7 +83,7 @@ public struct BenchScore: Equatable, Sendable {
 
 public enum BenchScoreMath {
     public static let formula = "mb-2"
-    public static let softwareVersion = "2.0.0"
+    public static let softwareVersion = "2.0.1"
     public static let captureMac = "macOS IOHID"
     public static let captureWindows = "Windows Raw Input"
     /// 公开页的只读地址。空字符串表示还没有可打开的公开网址。程序里不放写入密钥。
@@ -106,7 +106,11 @@ public enum BenchScoreMath {
         }
 
         let slow = Set(diagnosis.events.filter { $0.label == .slowPause }.map(\.index))
+        let largeGaps = Set(diagnosis.events.filter { $0.label == .longGapLargeMove }.map(\.gapIndex))
+        let radioLike = connection == .radio || connection == .bluetooth
         var intervals: [Double] = []
+        // 间隔稳定只看连续移动里的间隔。慢速停顿不扣分；已经由本套长间隔子分计过的那一段不再重复计入。
+        var steady: [Double] = []
         var durationNs: Int64 = 0
         var movingReports = Set<Int>()
         var wiredLongGapCount = 0
@@ -117,6 +121,13 @@ public enum BenchScoreMath {
             let ms = Double(dt) / 1_000_000
             if ms > 0 { intervals.append(ms) }
             if slow.contains(index) { continue }
+            // 两端单轴都不超过 1 count 的空档是微动：传感器在中间那几拍本来就可能没有数可报。
+            // 它和慢速停顿一样对待，不算长间隔，不计入有效移动，也不拿来衡量定时。
+            let longEnough = ms >= 1.5 * diagnosis.periodMs || ms >= 1.5
+            let micro = longEnough && axisPeak(reports[index - 1]) <= 1 && axisPeak(reports[index]) <= 1
+            if micro { continue }
+            let scoredAsLargeMove = radioLike && largeGaps.contains(index)
+            if ms > 0 && !scoredAsLargeMove { steady.append(ms) }
             if ms + 1e-12 >= threshold { wiredLongGapCount += 1 }
             if dt > 0 { durationNs += dt }
             movingReports.insert(index - 1)
@@ -141,20 +152,32 @@ public enum BenchScoreMath {
             )
         }
 
+        // 测到的回报率仍然用全部移动间隔的中位数。
         let sorted = intervals.sorted()
         let median = Percentile.type7(sorted, p: 0.5)
-        let p99 = Percentile.type7(sorted, p: 0.99)
-        let mean = intervals.reduce(0, +) / Double(intervals.count)
-        let deviation = sampleDeviation(intervals, mean: mean)
-        let cv = mean > 0 ? deviation / mean : 0
-        var stabilityRatio = 1.0
-        if median > 0, p99 > 1.5 * median {
-            stabilityRatio *= (1.5 * median) / p99
-        }
-        if cv > 0.15 {
-            stabilityRatio *= 0.15 / cv
-        }
         let measured = median > 0 ? 1000 / median : 0
+
+        // 有线：计进「有线长间隔」的那一段不再进间隔稳定。门槛取标称门槛和 8 倍实测中位间隔里较大的一个，
+        // 标称填错时不会把正常间隔也拿掉。2.4G 和蓝牙：引出「长间隔后大位移」的那一段已经在上面拿掉了。
+        if !radioLike {
+            let longCut = max(threshold, 8 * median)
+            steady = steady.filter { $0 + 1e-12 < longCut }
+        }
+        var stabilityRatio = 1.0
+        if steady.count >= 2 {
+            let steadySorted = steady.sorted()
+            let steadyMedian = Percentile.type7(steadySorted, p: 0.5)
+            let p99 = Percentile.type7(steadySorted, p: 0.99)
+            let mean = steady.reduce(0, +) / Double(steady.count)
+            let deviation = sampleDeviation(steady, mean: mean)
+            let cv = mean > 0 ? deviation / mean : 0
+            if steadyMedian > 0, p99 > 1.5 * steadyMedian {
+                stabilityRatio *= (1.5 * steadyMedian) / p99
+            }
+            if cv > 0.15 {
+                stabilityRatio *= 0.15 / cv
+            }
+        }
         let stability = unitPoints(stabilityRatio)
         let wiredScore = penaltyScore(wiredLongGapCount)
         let largeScore = penaltyScore(counts.longGapLargeMove)
@@ -174,7 +197,6 @@ public enum BenchScoreMath {
             note = specUnfilledNote
         }
 
-        let radioLike = connection == .radio || connection == .bluetooth
         var parts: [(String, Int, Int)]
         if radioLike {
             parts = [
@@ -216,6 +238,11 @@ public enum BenchScoreMath {
     /// 每一条扣掉子分的一半，最低 0。一条是 5000，两条是 0。
     static func penaltyScore(_ count: Int) -> Int {
         max(0, 10000 - 5000 * count)
+    }
+
+    /// 单轴最多走了几个 count。两端都不超过 1 时，中间几拍没有报告不能说明定时有问题。
+    private static func axisPeak(_ report: HIDReport) -> Int {
+        max(abs(Int(report.dx)), abs(Int(report.dy)))
     }
 
     private static func countEvents(_ events: [DiagnosisEvent]) -> ScoreEventCounts {

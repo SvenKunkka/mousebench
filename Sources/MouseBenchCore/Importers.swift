@@ -14,45 +14,42 @@ public struct ImportOutcome: Equatable, Sendable {
 
 public enum Importers {
     public static func mouseTesterCSV(_ text: String) -> ImportOutcome {
-        let lines = text.split(whereSeparator: \.isNewline).map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard let header = lines.first else { return .failure("CSV 是空的。") }
-        let columns = splitCSV(header).map(normalizeHeader)
-        guard let xIndex = columns.firstIndex(of: "xcount"),
-              let yIndex = columns.firstIndex(of: "ycount"),
-              let timeIndex = columns.firstIndex(where: { $0.contains("time") })
-        else {
-            return .failure("CSV 需要列 xCount、yCount、Time (ms)。没有这些列，不能当作 MouseTester 记录。")
+        guard let rows = csvRows(text), let header = rows.first else { return .failure("CSV 为空或引号未闭合。") }
+        let columns = header.map(normalizeHeader)
+        let native = columns.contains("timens") && columns.contains("dx") && columns.contains("dy")
+        guard let xIndex = columns.firstIndex(of: native ? "dx" : "xcount"),
+              let yIndex = columns.firstIndex(of: native ? "dy" : "ycount"),
+              let timeIndex = native ? columns.firstIndex(of: "timens") : columns.firstIndex(where: { $0.contains("time") }) else {
+            return .failure("CSV 需要 time_ns、dx、dy，或 MouseTester 的 xCount、yCount、Time (ms)。")
         }
-        let buttonIndex = columns.firstIndex(of: "buttonflags")
+        func field(_ name: String, _ cells: [String]) -> String? {
+            guard let i = columns.firstIndex(of: name), i < cells.count else { return nil }
+            return cells[i]
+        }
         var reports: [HIDReport] = []
-        for (lineNumber, line) in lines.dropFirst().enumerated() {
-            let cells = splitCSV(line)
-            guard xIndex < cells.count, yIndex < cells.count, timeIndex < cells.count else {
-                return .failure("第 \(lineNumber + 2) 行列数不够。")
-            }
-            guard let dx = Int32(cells[xIndex]), let dy = Int32(cells[yIndex]), let time = Double(cells[timeIndex]) else {
-                return .failure("第 \(lineNumber + 2) 行的计数或时间不是数字。")
-            }
-            var buttons: UInt8 = 0
-            if let buttonIndex, buttonIndex < cells.count, let flags = Int(cells[buttonIndex]) {
-                buttons = UInt8(truncatingIfNeeded: flags)
-            }
-            reports.append(HIDReport(
-                timeNs: Int64((time * 1_000_000).rounded()),
-                dx: dx,
-                dy: dy,
-                buttons: buttons,
-                deviceName: "MouseTester CSV",
-                deviceKey: "mousetester"
-            ))
+        for (index, cells) in rows.dropFirst().enumerated() {
+            if cells.allSatisfy({ $0.isEmpty }) { continue }
+            let row = index + 2
+            func numeric(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+            guard xIndex < cells.count, yIndex < cells.count, timeIndex < cells.count else { return .failure("第 \(row) 行列数不够。") }
+            guard let dx = Int32(numeric(cells[xIndex])), let dy = Int32(numeric(cells[yIndex])) else { return .failure("第 \(row) 行位移不是有效的 Int32。") }
+            let ns: Int64?
+            if native { ns = Int64(numeric(cells[timeIndex])) }
+            else if let t = Double(numeric(cells[timeIndex])) { ns = safeTime(t) }
+            else { ns = nil }
+            guard let ns, validTime(ns) else { return .failure("第 \(row) 行时间无效、非有限数或超出安全范围。") }
+            let wheelText = field("wheel", cells) ?? "0"
+            let buttonsText = field(native ? "buttons" : "buttonflags", cells) ?? "0"
+            let vidText = field("vendorid", cells) ?? "0"
+            let pidText = field("productid", cells) ?? "0"
+            guard let wheel = Int32(numeric(wheelText)), let flags = Int(numeric(buttonsText)), let vid = UInt16(numeric(vidText)), let pid = UInt16(numeric(pidText)), (!native || (0...255).contains(flags)) else { return .failure("第 \(row) 行滚轮、按键或设备 ID 无效。") }
+            let transportText = field("transport", cells) ?? ""
+            let transport = Transport(rawValue: transportText) ?? Transport.from(systemValue: transportText)
+            reports.append(HIDReport(timeNs: ns, dx: dx, dy: dy, wheel: wheel, buttons: UInt8(truncatingIfNeeded: flags), deviceName: field("devicename", cells) ?? "MouseTester CSV", vendorID: vid, productID: pid, transport: transport, deviceKey: field("devicekey", cells) ?? (native ? "" : "mousetester")))
         }
         guard !reports.isEmpty else { return .failure("CSV 只有表头，没有报告。") }
-        reports.sort { $0.timeNs < $1.timeNs }
-        return ImportOutcome(
-            reports: reports,
-            warnings: ["xCount、yCount 按每一笔的位移读取，不是累计坐标。"],
-            failureReason: nil
-        )
+        reports = reports.enumerated().sorted { $0.element.timeNs == $1.element.timeNs ? $0.offset < $1.offset : $0.element.timeNs < $1.element.timeNs }.map(\.element)
+        return ImportOutcome(reports: reports, warnings: native ? [] : ["xCount、yCount 按每一笔的位移读取，不是累计坐标。"], failureReason: nil)
     }
 
     public static func mouseLabLog(_ text: String) -> ImportOutcome {
@@ -61,7 +58,7 @@ public enum Importers {
             return .failure("日志解析器没有编出来。")
         }
         var reports: [HIDReport] = []
-        for rawLine in text.split(whereSeparator: \.isNewline) {
+        for (lineIndex, rawLine) in text.split(whereSeparator: \.isNewline).enumerated() {
             let line = String(rawLine)
             let range = NSRange(line.startIndex..., in: line)
             guard let match = expression.firstMatch(in: line, range: range),
@@ -72,8 +69,9 @@ public enum Importers {
                   let dx = Int32(line[xRange]),
                   let dy = Int32(line[yRange])
             else { continue }
+            guard let ns = safeTime(time) else { return .failure("第 \(lineIndex + 1) 行时间超出安全范围。") }
             reports.append(HIDReport(
-                timeNs: Int64((time * 1_000_000).rounded()),
+                timeNs: ns,
                 dx: dx,
                 dy: dy,
                 deviceName: "MouseLab 日志",
@@ -119,10 +117,11 @@ public enum Importers {
         var reports: [HIDReport] = []
         reports.reserveCapacity(dxTrace.time.count)
         for index in dxTrace.time.indices {
+            guard let ns = safeTime(dxTrace.time[index]), safeTime(dyTrace.time[index]) != nil, dxTrace.time[index] == dyTrace.time[index], let dx = safeInt32(dxTrace.value[index]), let dy = safeInt32(dyTrace.value[index]) else { return .failure("HTML 第 \(index + 1) 个点时间或位移无效，或 X/Y 时间不一致。") }
             reports.append(HIDReport(
-                timeNs: Int64((dxTrace.time[index] * 1_000_000).rounded()),
-                dx: Int32(dxTrace.value[index].rounded()),
-                dy: Int32(dyTrace.value[index].rounded()),
+                timeNs: ns,
+                dx: dx,
+                dy: dy,
                 deviceName: "Windows HTML",
                 deviceKey: "windows-html"
             ))
@@ -178,21 +177,34 @@ public enum Importers {
         header.lowercased().filter { !$0.isWhitespace && $0 != "_" }
     }
 
-    static func splitCSV(_ line: String) -> [String] {
-        var cells: [String] = []
-        var current = ""
-        var inQuotes = false
-        for character in line {
-            if character == "\"" {
-                inQuotes.toggle()
-            } else if character == "," && !inQuotes {
-                cells.append(current.trimmingCharacters(in: .whitespaces))
-                current = ""
-            } else {
-                current.append(character)
-            }
-        }
-        cells.append(current.trimmingCharacters(in: .whitespaces))
-        return cells
+    private static func validTime(_ value: Int64) -> Bool { value >= 0 && value <= Int64.max - 3_100_000_000 }
+    private static func safeTime(_ milliseconds: Double) -> Int64? {
+        let value = (milliseconds * 1_000_000).rounded()
+        guard value.isFinite, value >= 0, value < Double(Int64.max - 3_100_000_000) else { return nil }
+        return Int64(value)
     }
+    private static func safeInt32(_ value: Double) -> Int32? {
+        let v = value.rounded()
+        guard v.isFinite, v >= Double(Int32.min), v <= Double(Int32.max) else { return nil }
+        return Int32(v)
+    }
+    static func csvRows(_ text: String) -> [[String]]? {
+        let chars = Array(text); var i = 0; var quoted = false; var cell = ""; var row: [String] = []; var rows: [[String]] = []
+        while i < chars.count {
+            let c = chars[i]
+            if c == "\"" {
+                if quoted && i + 1 < chars.count && chars[i + 1] == "\"" { cell.append("\""); i += 1 }
+                else { quoted.toggle() }
+            } else if c == "," && !quoted { row.append(cell); cell = "" }
+            else if c.isNewline && !quoted {
+                row.append(cell); rows.append(row); row = []; cell = ""
+            } else { cell.append(c) }
+            i += 1
+        }
+        guard !quoted else { return nil }
+        if !cell.isEmpty || !row.isEmpty { row.append(cell); rows.append(row) }
+        if let first = rows.first, !first.isEmpty { rows[0][0] = first[0].trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}")) }
+        return rows
+    }
+    static func splitCSV(_ line: String) -> [String] { csvRows(line)?.first ?? [] }
 }

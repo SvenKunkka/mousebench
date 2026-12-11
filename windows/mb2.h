@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define MB_FORMULA "mb-2"
-#define MB_VERSION "2.0.0"
+#define MB_VERSION "2.0.1"
 #define MB_CAPTURE_WINDOWS "Windows Raw Input"
 #define MB_CAPTURE_MAC "macOS IOHID"
 
@@ -36,6 +36,8 @@ typedef struct MbReport {
 
 typedef struct MbEvent {
     int index;
+    /* 这件事对应的那一段间隔，记在间隔末尾那一笔的下标上。长间隔后大位移里它可能早于 index。 */
+    int gap_index;
     int label;
     double interval_ms;
     int32_t dx;
