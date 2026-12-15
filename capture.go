@@ -7,7 +7,8 @@ import (
 )
 
 const (
-	protocol      = "MB-MOTION-v1"
+	protocol      = "MB-MOTION-v2"
+	longGap       = 300 * time.Millisecond
 	warmup        = time.Second
 	window        = 200 * time.Millisecond
 	targetWindows = 40
@@ -35,44 +36,56 @@ type device struct {
 	x, y int64
 }
 type session struct {
-	start             time.Time
-	selected          uintptr
-	id, batch, errors int
-	devices           map[uintptr]*device
-	events            []event
-	elapsed           time.Duration
-	reason            string
-	closed, active    int
-	bins              [deadline / window]bin
+	start               time.Time
+	selected            uintptr
+	id, batch, errors   int
+	devices             map[uintptr]*device
+	events              []event
+	elapsed, lastMotion time.Duration
+	replay              bool
+	reason              string
+	closed, active      int
+	bins                [deadline / window]bin
 }
 
 type bin struct {
+	paused   bool
 	reports  int
 	distance float64
 	quarters uint8
 }
 
 func (b bin) enough() bool {
-	return b.reports >= 8 && b.distance >= 16 && bits.OnesCount8(b.quarters) >= 3
+	return !b.paused && b.reports >= 8 && b.distance >= 16 && bits.OnesCount8(b.quarters) >= 3
 }
 
 func newSession(start time.Time) *session {
-	return &session{start: start, devices: make(map[uintptr]*device), events: make([]event, 0, 120000)}
+	return &session{start: start, lastMotion: warmup, devices: make(map[uintptr]*device), events: make([]event, 0, 120000)}
 }
 
 // Advance before accepting a batch. All windows are half-open, including
-// empty ones. The activity gate only controls when to stop collecting.
+// empty ones. A late gap may invalidate an already credited boundary bin.
+// Retract it only once and never compress the observation timeline.
 func (s *session) advance(d time.Duration) bool {
 	if s.reason != "" {
 		return true
 	}
-	for s.closed < int(min(d, deadline)/window) {
+	d = min(d, deadline)
+	if d-s.lastMotion >= longGap {
+		for i := int(s.lastMotion / window); i < int((d+window-1)/window); i++ {
+			if i < s.closed && s.bins[i].enough() {
+				s.active--
+			}
+			s.bins[i].paused = true
+		}
+	}
+	for s.closed < int(d/window) {
 		i := s.closed
 		s.closed++
 		if time.Duration(i)*window >= warmup && s.bins[i].enough() {
 			s.active++
 		}
-		if s.active == targetWindows {
+		if !s.replay && s.active == targetWindows {
 			s.elapsed = time.Duration(s.closed) * window
 			s.reason = complete
 			return true
@@ -108,8 +121,16 @@ func (s *session) add(d time.Duration, key uintptr, e event) {
 		}
 		e.X, e.Y = dev.x, dev.y
 	}
+	s.appendEvent(e)
+}
+
+func (s *session) appendEvent(e event) {
+	d := e.At
 	s.events = append(s.events, e)
 	if e.usable(s.id) {
+		if d >= warmup {
+			s.lastMotion = d
+		}
 		b := &s.bins[d/window]
 		b.reports++
 		b.distance += e.Distance

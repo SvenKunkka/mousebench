@@ -74,12 +74,16 @@ func process(s *session) (reportData, error) {
 			var gap, interval int64
 			if lastMove != nil && e.At-lastMove.At >= 50*time.Millisecond {
 				gap = 1
-				if e.Buffered || lastMove.Buffered || e.Size > 1 || lastMove.Size > 1 {
-					flag("possible_backlog")
+				if e.At-lastMove.At >= longGap {
+					flag("long_gap")
 				} else {
-					flag("possible_pause")
+					r.Gaps++
+					if e.Buffered || lastMove.Buffered || e.Size > 1 || lastMove.Size > 1 {
+						flag("possible_backlog")
+					} else {
+						flag("short_gap")
+					}
 				}
-				r.Gaps++
 			}
 			if prev != nil && prev.At >= warmup && prev.usable(s.id) && prev.Batch != e.Batch && prev.Size == 1 && e.Size == 1 && !prev.Buffered && !e.Buffered && e.At > prev.At {
 				interval = int64(e.At - prev.At)

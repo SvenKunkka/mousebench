@@ -3,28 +3,35 @@ package main
 import (
 	"math"
 	"slices"
+	"time"
 )
 
+// Times are relative to the end of warmup. No inference about cause.
+type interruption struct{ StartNS, EndNS int64 }
 type scale struct {
-	MS                         int
-	Rates                      []float64
-	Median, P5, MAD, Stability float64
-	LongestLowMS               int
+	MS, Kept                         int
+	Rates                            []float64 // All observed windows, even if omitted from the statistics.
+	Omit                             []bool
+	Mean, Median, P5, MAD, Stability float64
+	LongestLowMS                     int
 }
 type intensity struct {
 	Windows, Reports int
 	Distance         float64
 }
 type result struct {
-	Protocol, Status, Confidence                                                                        string
-	Reasons                                                                                             []string
-	Device, Rows, Active, Motion, Zero, Other, Excluded, ReadErrors, Buffered, Grouped, Gaps, Intervals int
-	ElapsedNS                                                                                           int64
-	Hz, Stability, P5, Consistency, BatchRatio                                                          float64
-	MainMS                                                                                              int
-	Scales                                                                                              []scale
-	Intensity                                                                                           [3]intensity
-	Preview                                                                                             *int
+	Protocol, Status, Confidence                                 string
+	Replay                                                       bool
+	Reasons                                                      []string
+	Device, Rows, Active, Motion, Zero, Other, Excluded          int
+	ReadErrors, Buffered, Grouped, Gaps, Intervals               int
+	ElapsedNS                                                    int64
+	Hz, FullHz, Coverage, Stability, P5, Consistency, BatchRatio float64
+	MainMS                                                       int
+	Interruptions                                                []interruption
+	Scales                                                       []scale
+	Intensity                                                    [3]intensity
+	Preview                                                      *int
 }
 
 func quantile(sorted []float64, q float64) float64 {
@@ -35,18 +42,38 @@ func quantile(sorted []float64, q float64) float64 {
 	i := int(p)
 	return sorted[i] + (sorted[min(i+1, len(sorted)-1)]-sorted[i])*(p-float64(i))
 }
-func (a *scale) summarize() {
-	if len(a.Rates) == 0 {
+func (a *scale) summarize(gaps []interruption) {
+	// Exclude any positive overlap independently on this grid, including
+	// partially affected boundary bins. Do not re-bin or join segments.
+	step := int64(a.MS) * int64(time.Millisecond)
+	a.Omit = make([]bool, len(a.Rates))
+	for _, g := range gaps {
+		for i := g.StartNS / step; i < int64(len(a.Rates)) && i*step < g.EndNS; i++ {
+			a.Omit[i] = true
+		}
+	}
+	v := make([]float64, 0, len(a.Rates))
+	for i, hz := range a.Rates {
+		if !a.Omit[i] {
+			v = append(v, hz)
+			a.Mean += hz
+		}
+	}
+	a.Kept = len(v)
+	if a.Kept == 0 {
 		return
 	}
-	v := slices.Clone(a.Rates)
+	a.Mean /= float64(a.Kept)
 	slices.Sort(v)
 	a.Median = quantile(v, .5)
 	a.P5 = quantile(v, .05)
 	low := 0
 	for i, hz := range a.Rates {
-		v[i] = math.Abs(hz - a.Median)
-		if hz > 0 && a.Median > 0 && v[i] <= max(1000/float64(a.MS), a.Median*.10) {
+		if a.Omit[i] {
+			low = 0
+			continue
+		}
+		if hz > 0 && a.Median > 0 && math.Abs(hz-a.Median) <= max(1000/float64(a.MS), a.Median*.10) {
 			a.Stability++
 		}
 		if hz == 0 || hz < .8*a.Median {
@@ -56,22 +83,31 @@ func (a *scale) summarize() {
 		}
 		a.LongestLowMS = max(low, a.LongestLowMS)
 	}
+	for i, hz := range v {
+		v[i] = math.Abs(hz - a.Median)
+	}
 	slices.Sort(v)
 	a.MAD = quantile(v, .5)
-	a.Stability /= float64(len(v))
+	a.Stability /= float64(a.Kept)
 }
 func limit(x float64) float64 { return min(1, max(0, x)) }
 func preview(hz, stable, floor, consistent float64) int {
 	return int(math.Round(400*limit(math.Log2(max(hz, 1)/125)/6) + 300*limit(stable) + 200*limit(floor) + 100*limit(consistent)))
 }
 
-// Reprocess the original stream only after capture stops. Neither median nor
-// activity determines whether a low window stays in the distribution.
+// Replay every event after capture. Short gaps and other low windows stay in the statistics.
 func analyze(s *session) result {
-	r := result{Protocol: protocol, Status: s.reason, Device: s.id, Rows: len(s.events), Active: s.active, ElapsedNS: int64(s.elapsed), ReadErrors: s.errors, Confidence: "高"}
+	r := result{Protocol: protocol, Replay: s.replay, Status: s.reason, Device: s.id, Rows: len(s.events), Active: s.active, ElapsedNS: int64(s.elapsed), ReadErrors: s.errors, Confidence: "高"}
 	span := max(0, s.elapsed-warmup)
 	for _, ms := range []int{10, 50, 200, 1000} {
 		r.Scales = append(r.Scales, scale{MS: ms, Rates: make([]float64, int(span.Milliseconds())/ms)})
+	}
+	last := warmup
+	observeGap := func(end time.Duration) {
+		if end-last >= longGap {
+			r.Interruptions = append(r.Interruptions, interruption{int64(last - warmup), int64(end - warmup)})
+		}
+		last = end
 	}
 	for _, e := range s.events {
 		if e.At < warmup {
@@ -88,6 +124,7 @@ func analyze(s *session) result {
 			r.Zero++
 			continue
 		}
+		observeGap(e.At)
 		r.Motion++
 		if e.Size > 1 {
 			r.Grouped++
@@ -103,28 +140,36 @@ func analyze(s *session) result {
 		}
 	}
 	if span > 0 {
-		r.Hz = float64(r.Motion) / span.Seconds()
+		observeGap(s.elapsed)
+		r.FullHz = float64(r.Motion) / span.Seconds()
 	}
 	r.BatchRatio = float64(r.Grouped) / float64(max(1, r.Motion))
 	for i := range r.Scales {
-		r.Scales[i].summarize()
+		r.Scales[i].summarize(r.Interruptions)
 	}
 	main := r.Scales[1]
 	if r.Scales[2].Median < 400 {
 		main = r.Scales[2]
 	}
 	r.MainMS = main.MS
+	r.Hz = main.Mean
+	r.Coverage = float64(main.Kept) / float64(max(1, len(main.Rates)))
 	r.Stability = main.Stability
 	r.P5 = main.P5
 	r.Consistency = r.Scales[3].Stability
 	// Distance terciles among complete 200 ms windows (ties stay together).
 	var distances []float64
 	for i := int(warmup / window); i < s.closed; i++ {
-		distances = append(distances, s.bins[i].distance)
+		if !s.bins[i].paused {
+			distances = append(distances, s.bins[i].distance)
+		}
 	}
 	slices.Sort(distances)
 	for i := int(warmup / window); i < s.closed; i++ {
 		b := s.bins[i]
+		if b.paused {
+			continue
+		}
 		k := 0
 		if b.distance > quantile(distances, 2./3) {
 			k = 2
@@ -166,10 +211,20 @@ func (r *result) assess() {
 	if r.Buffered > r.Motion/4 {
 		warn(r.Buffered > r.Motion*3/4, "队列中待取的输入较多")
 	}
-	if r.Gaps > 0 {
-		warn(r.Gaps >= 4, "有运动中断，可能停手或系统延迟")
+	switch len(r.Interruptions) {
+	case 0:
+	case 1:
+		warn(false, "有一次长空档，原因未知，建议复测")
+	default:
+		warn(true, "多次长空档，请重新采集")
 	}
-	if n := len(r.Scales[2].Rates); r.Status == complete && r.Active*10 < n*9 {
+	if r.Gaps > 0 {
+		warn(r.Gaps >= 4, "短间隙已保留在统计中")
+	}
+	if r.Status == complete && (r.Active < targetWindows || r.Coverage < .75 || r.Scales[3].Kept < 6) {
+		warn(true, "有效覆盖不足，请继续画圈补足")
+	}
+	if n := r.Scales[2].Kept; r.Status == complete && r.Active*10 < n*9 {
 		warn(r.Active*4 < n*3, "持续运动不足，请加快画圈")
 	}
 	if r.Motion > 0 && r.Zero > r.Motion/4 {

@@ -229,6 +229,8 @@ func tick(h handle) {
 		switch {
 		case record.elapsed < warmup:
 			prompt = "预热，请连续画圈"
+		case record.elapsed-record.lastMotion >= longGap:
+			prompt = "计时暂停，继续画圈补足运动"
 		case !b.enough():
 			prompt = "运动量不足，请加快并画大圈"
 		default:

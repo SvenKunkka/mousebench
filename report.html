@@ -3,207 +3,396 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>MouseBench · 本机运动回报表现</title>
+<title>MouseBench · 运动回报分析</title>
 <style>
-:root{--paper:#f5f3ee;--white:#fffdf8;--ink:#191c1a;--muted:#505c55;--line:#d6d8cc;--green:#235d48;--accent:#dcebd5;--u:#375cd7;--v:#9b49a2}
+:root{color-scheme:dark;--bg:#0b1221;--panel:#111e32;--line:#293b53;--muted:#acbdd5;--ink:#f3f7ff;--cyan:#60e5dc;--violet:#b49aff;--red:#ff9280;--gold:#ffd38c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:960px;margin:auto;padding:24px 28px 42px}
-header,nav,.row,.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1220px,94%);margin:auto;padding:18px 0 40px}
+header,nav,.row,.tools,.brand,.legend,.line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 header,.row{justify-content:space-between}
-header{font-size:14px;color:var(--muted)}
-header b{font-size:21px;letter-spacing:-.6px;color:var(--green)}
-h1{margin:20px 0 12px;font-size:clamp(22px,4vw,29px)}
-h2{font-size:17px;margin:18px 0 8px}
-p{color:var(--muted);margin:8px 0;font-size:14px}
-section{background:var(--white);padding:18px 24px;border-radius:14px}
-#confidence{color:var(--green);background:var(--accent);padding:4px 12px;border-radius:5px;font-weight:600}
-#confidence.warn{background:#fae1ba;color:#77350e}
-.metrics{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-items:end}
-.metrics strong{display:block;font-size:clamp(28px,4vw,41px);line-height:1.25;font-weight:600}
-.metrics div:first-child strong{font-size:clamp(38px,6vw,62px);color:var(--green);letter-spacing:-1px}
-small{font-size:14px;font-weight:400;letter-spacing:0}
-canvas{display:block;width:100%;height:155px}
-#plot{height:310px}
-nav{margin:14px 0 10px}
-button,select,input{font:inherit;max-width:100%;accent-color:var(--green)}
-button,select{cursor:pointer;border:1px solid #99a698;background:var(--white);color:var(--green);border-radius:7px;padding:8px 16px;font-weight:600}
-button:hover,summary:hover{background:var(--accent)}
-#download{background:var(--green);color:white;border-color:var(--green)}
-#download:hover{background:#144531}
-details{border-top:1px solid #c8cdc1;padding:4px 0}
-summary{cursor:pointer;padding:9px 0;font-size:16px;font-weight:600}
-table{width:100%;border-collapse:collapse;text-align:right;background:var(--white)}
-td,th{border-bottom:1px solid var(--line);padding:6px}
-td:first-child,th:first-child{text-align:left}
-.tools{margin:12px 0}
-#tip{min-height:24px;color:var(--green)}
-@media(max-width:600px){
- main{padding:14px 14px 30px}section{padding:14px}
- h1{margin:10px 0 2px}.row{gap:4px;margin-bottom:10px}
- .metrics{grid-template-columns:1.2fr 1fr 1fr;font-size:13px}
- .metrics strong,.metrics div:first-child strong{font-size:clamp(20px,6.3vw,32px);letter-spacing:-.5px}
- small{font-size:11px}button,select{padding:7px 10px}nav{gap:6px}
- td,th{padding:5px 2px}table{font-size:12px}
+header{border-bottom:1px solid var(--line);padding-bottom:15px}
+.brand{font-size:21px;letter-spacing:-.6px;font-weight:650}
+small,p,label,footer,.legend,.readout{color:var(--muted);font-size:13px}
+small{font-weight:400;letter-spacing:0}
+button,select,input{font:inherit;max-width:100%;accent-color:var(--cyan)}
+button,select{cursor:pointer;border:1px solid #3d516f;background:#14243c;color:var(--ink);border-radius:7px;padding:7px 14px;font-size:14px}
+button:hover,summary:hover{color:var(--cyan);border-color:var(--cyan)}
+#download,button[aria-pressed=true]{background:var(--cyan);color:#08252e;border-color:transparent;font-weight:650}
+#download:hover{background:#91f6eb}
+h1,h2,h3,p{margin:0}
+h1{font-size:16px;font-weight:550}
+h2{font-size:18px;font-weight:600}
+h3{font-size:16px;margin-top:16px}
+.hero{display:grid;grid-template-columns:1.6fr repeat(4,1fr);align-items:center;gap:12px;padding:22px 4px 10px}
+.hero strong{font-size:clamp(28px,3vw,40px);line-height:1.25;font-weight:600;letter-spacing:-1px}
+.hero .score{font-size:clamp(54px,6vw,78px);color:var(--cyan);letter-spacing:-3px;line-height:1.08}
+#confidence{padding:3px 10px;color:var(--cyan);background:#163634;border-radius:6px;font-size:14px;letter-spacing:0;white-space:nowrap}
+#confidence.warn{color:var(--gold);background:#392e26}
+#reason{font-size:14px;color:var(--muted);margin:4px 4px 17px}
+#reason.warn,.gold{color:var(--gold)}
+.red{color:var(--red)}
+.cyan{color:var(--cyan)}
+.violet{color:var(--violet)}
+.panel{background:var(--panel);border:1px solid var(--line);padding:18px 21px;border-radius:14px;min-width:0}
+.group{display:flex;gap:3px;padding:3px;background:var(--bg);border-radius:8px}
+.group button{padding:4px 10px;border-color:transparent;background:transparent;color:var(--muted);font-size:13px}
+.group button[aria-pressed=true]{color:var(--cyan);background:#20394b}
+.legend{gap:14px}
+.legend span{white-space:nowrap}
+.tools{margin:12px 0 8px;gap:8px}
+#offset{flex:1;min-width:70px}
+#range{margin-left:auto}
+#action{color:var(--cyan);padding-top:10px}
+.plots{display:grid;grid-template-columns:2fr 3fr;gap:14px;margin:14px 0 20px}
+.plots .panel:first-child{grid-row:span 2}
+.chart{position:relative;margin-top:6px;touch-action:pan-y}
+canvas{display:block;width:100%;height:165px;cursor:crosshair}
+#rate{height:clamp(236px,31vh,355px)}
+#path{height:422px}
+.tip{pointer-events:none;position:absolute;z-index:2;white-space:pre-line;max-width:95%;padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.6;color:white;background:#071322f7;border:1px solid #61809c;box-shadow:0 4px 14px #03091355}
+.guide{position:absolute;pointer-events:none;top:12px;bottom:26px;border-left:1px dashed #eef6ff99}
+.marker{position:absolute;pointer-events:none;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--cyan);transform:translate(-50%,-50%)}
+#breaks{margin-top:10px;line-height:1.8}
+#breaks p{font-size:14px}
+#breaks b{color:var(--red)}
+#breaks span{color:var(--gold)}
+details{border-top:1px solid var(--line);padding:6px 0}
+summary{font-size:16px;font-weight:600;cursor:pointer;padding:8px 0}
+details p,footer{margin:9px 0;line-height:1.8}
+table{width:100%;border-collapse:collapse;text-align:right;background:var(--panel);font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--muted)}
+@media(max-width:850px){
+ .hero{grid-template-columns:repeat(4,1fr)}
+ .hero>div:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ .plots{grid-template-columns:1fr}
+ #path{height:310px}
 }
+@media(max-width:600px){
+ main{width:94%;padding-top:10px}
+ .brand{font-size:18px;gap:6px}
+ .brand small{display:none}
+ header{padding-bottom:10px}
+ .panel{padding:13px 10px}
+ button,select{padding:6px 9px;font-size:13px}
+ h2{font-size:16px}
+ .hero{gap:10px 5px;padding:12px 2px 6px}
+ .hero strong{font-size:clamp(19px,5.6vw,28px)}
+ .hero .score{font-size:46px}
+ .hero small{font-size:11px}
+ .hero .line{gap:5px}
+ #confidence{font-size:12px;padding:3px 6px}
+ #reason{margin:3px 0 12px;font-size:13px}
+ #rate{height:220px}
+ .group button{font-size:12px;padding:4px 6px}
+ .legend{gap:7px;font-size:12px}
+ .tools{gap:5px}
+ #range{font-size:12px}
+ .plots{gap:10px}
+ .row{gap:6px}
+ table{font-size:11px}
+ td,th{padding:7px 2px}
+}
+@media(max-width:380px){.hero .line small{display:none}.hero strong{font-size:20px}.hero .score{font-size:40px}.brand svg{display:none}}
 </style></head>
 <body><main>
-<header><b>MouseBench</b><span>MB-MOTION-v1</span></header>
-<noscript>请用启用 JavaScript 的新版 Edge 或 Chrome 打开此离线 HTML。</noscript>
-<div class="row"><h1>本机运动回报表现</h1><span id="confidence"></span></div>
-<section>
-<div class="metrics">
-<div>持续回报<strong><span id="hz">—</span> <small>Hz</small></strong></div>
-<div>稳定性<strong id="stable">—</strong></div>
-<div>低谷 P5<strong><span id="p5">—</span> <small>Hz</small></strong></div>
+<header><div class="brand"><svg width="31" height="24" viewBox="0 0 31 24" fill="none" aria-hidden="true"><path d="M1 15H6L10 4L15 21L20 8L23 15H30" stroke="#60e5dc" stroke-width="3" stroke-linejoin="round"/></svg>MouseBench <small>运动回报分析</small></div>
+<nav><button id="retry" aria-controls="action">复测</button><button id="download">导出数据包</button></nav></header>
+<noscript>请在启用 JavaScript 的新版 Edge 或 Chrome 中打开此离线报告。</noscript>
+<p id="action" role="status" hidden></p>
+<div class="hero">
+<div><h1>连续运动参考分</h1><div class="line"><strong class="score" id="score">—</strong><span id="confidence"></span></div></div>
+<div><p>持续 Hz</p><strong id="hz">—</strong></div>
+<div><p>稳定性</p><strong id="stable">—</strong></div>
+<div><p>低谷 P5 <small>Hz</small></p><strong id="p5">—</strong></div>
+<div><p>全程均值 <small>Hz</small></p><strong id="full">—</strong></div>
 </div>
 <p id="reason"></p>
-<canvas id="trend" aria-label="随时间变化的运动回报率"></canvas>
-<p id="caption"></p>
+<section class="panel">
+<div class="row"><div class="line"><h2>回报率波形</h2><small>Hz</small></div>
+<div class="group" id="scale" aria-label="回报率统计窗口"></div></div>
+<div class="chart"><canvas id="rate" aria-label="回报率波形，长空档处断开"></canvas></div>
+<div class="row"><div class="legend"><span class="cyan">━ 观察回报</span><span class="red" id="gapKey">▥ 长空档</span><span class="gold" id="shortKey">● 短间隙</span></div>
+<small id="kept"></small></div>
+<div class="tools">
+<select id="zoom" aria-label="四图联动时间范围"><option value="0">全程</option><option value="2">2 秒</option><option value="0.5">0.5 秒</option><option value="0.1">0.1 秒</option></select>
+<input id="offset" type="range" aria-label="移动时间窗" min="0" max="1000" value="0" hidden>
+<small id="range"></small></div>
+<div id="breaks"></div>
+<p id="coverage"></p>
 </section>
-<nav><button id="download">导出数据包</button><button id="retry" aria-controls="action">复测</button><button id="more">查看详情</button></nav>
-<p id="action" role="status" hidden></p>
-<p>离线 HTML 请用新版 Edge 或 Chrome 打开。仅统计 Windows 观察到的非零运动，与旧版不可直接比较。</p>
-<details id="detail"><summary>采样详情与计算方法</summary>
+<div class="plots">
+<section class="panel"><div class="row"><h2>运动轨迹</h2><small>等比例 · counts</small></div>
+<div class="chart"><canvas id="path" aria-label="等比例累计运动轨迹"></canvas></div>
+<div class="row"><div class="legend"><span class="cyan">● 起点</span><span class="violet">◆ 终点</span></div><small id="extent"></small></div></section>
+<section class="panel"><div class="row"><h2>单次位移</h2><div class="legend"><span class="cyan">━ ΔX</span><span class="violet">━ ΔY</span>counts</div></div>
+<div class="chart"><canvas id="delta" aria-label="逐次 X 和 Y 相对位移"></canvas></div>
+<p>正负对称非线性刻度，保留极值。按时间窗放大查看单次位移。</p></section>
+<section class="panel"><div class="row"><h2>可用观察间隔</h2><small id="available"></small></div>
+<div class="chart"><canvas id="interval" aria-label="独立读取的运动事件观察间隔"></canvas></div>
+<p>毫秒对数刻度。批量读取和未知间隔留空，不推算硬件延迟。</p></section>
+</div>
+<details id="detail"><summary>采样详情与分窗统计</summary>
 <p id="counts"></p><p id="quality"></p>
-<table><thead><tr><th>窗口</th><th>中位 Hz</th><th>P5 Hz</th><th>MAD Hz</th><th>最长低谷 ms</th></tr></thead><tbody id="scales"></tbody></table>
-<p>持续 Hz 为预热后全部非零运动条数除以观察秒数，保留停顿。各尺度只取完整窗口。P5 为第 5 百分位，MAD 为中位绝对偏差。低谷为低于中位数 80% 或空窗。</p>
-<p>若 200 ms 中位回报低于 400 Hz，主窗口为 200 ms，否则为 50 ms。稳定性为正回报落在正中位数 ±10% 内的窗口占比，容差至少为一条报告。持续一致性按 1 秒窗口同法计算。</p>
-<h2>运动强度分段</h2>
-<table><thead><tr><th>相对强度</th><th>窗口数</th><th>平均 counts/s</th><th>平均 Hz</th></tr></thead><tbody id="intensity"></tbody></table>
-<p>按每 200 ms 的移动路程三等分，边界相同的窗口归入较低组。手速、设置和系统调度都会影响结果。无法据此推算硬件延迟、真实丢包或 DPI。</p>
-<h2 id="preview"></h2>
-<p>各项比例限制在 0 到 1 之间，合计后四舍五入。400 × log₂(持续 Hz ÷ 125) ÷ 6，加 300 × 稳定性、200 × P5 与主窗口中位数之比、100 × 持续一致性。可信度独立判断，低可信度不显示试验分。</p>
-</details>
-<details id="charts"><summary>专业图表</summary>
-<div class="tools"><select id="mode" aria-label="图表"><option value="path">等比例轨迹</option><option value="delta">单次位移</option><option value="interval">可用观察间隔</option><option value="rate">回报率波形</option></select>
-<select id="scale" aria-label="波形窗口" hidden><option>10 ms</option><option>50 ms</option><option>200 ms</option><option>1000 ms</option></select>
-<select id="zoom" aria-label="时间范围"><option value="0">全程</option><option value="2">2 秒</option><option value="0.5">0.5 秒</option><option value="0.1">0.1 秒</option></select>
-<input id="offset" type="range" aria-label="移动时间窗" min="0" max="1000" value="0" hidden></div>
-<canvas id="plot" aria-label="运动采样专业图表"></canvas><p id="tip"></p>
-<p id="legend"></p>
-</details>
-<details><summary>比较另一份报告</summary>
+<table><thead><tr><th>窗口 ms</th><th>保留 / 总数</th><th>均值 Hz</th><th>中位 Hz</th><th>P5 Hz</th><th>MAD Hz</th><th>低谷 ms</th></tr></thead><tbody id="scales"></tbody></table>
+<p>每个尺度独立统计预热后的完整窗口。低谷时长为低于该尺度中位数 80% 或零值的最长连续时间。跨空档重新计时。MAD 为中位绝对偏差。</p>
+<h3>运动强度分段</h3>
+<table><thead><tr><th>相对强度</th><th>200 ms 窗数</th><th>平均 counts/s</th><th>平均 Hz</th></tr></thead><tbody id="intensity"></tbody></table>
+<p>按保留的 200 ms 窗口路程三分位分组，边界相同时归入较低组。</p></details>
+<details><summary>参考分和可信度怎么算</summary>
+<p>预热 1 秒后，非零运动间隔达到 300 ms 记作长空档。首尾无运动时段同样处理。与空档重叠的整窗（含两端部分重叠的窗）不参与参考分。时间轴不拼接，低于 300 ms 的波动仍参与统计。全程均值包含空档。图中可切换观察尺度，参考分固定使用主窗。</p>
+<p>若保留的 200 ms 窗口中位数低于 400 Hz，主窗为 200 ms，否则为 50 ms。持续 Hz 是保留主窗的均值。稳定性为正中位数下，正值且与中位数相差不超过 10% 的窗口占比，容差至少一条报告。P5 为第 5 百分位。持续一致性用保留的 1 秒窗计算稳定性。</p>
+<p>未校准试验分按四项相加后四舍五入，每项系数限制在 0 到 1。持续回报占 400 × [log₂(持续 Hz / 125) / 6]，稳定性占 300 × 稳定性，低谷占 200 × [P5 / 主窗中位数]，持续一致性占 100 × 1 秒稳定性。</p>
+<p>可信度单独评估。单次长空档补足后仅供参考，不额外扣分。多次长空档、有效运动少于 8 秒、主窗保留不足 75%、保留少于 6 个整秒窗、读取异常、混鼠或其他低可信度情况不显示参考分。手速、鼠标设置和系统调度均会影响表现，不能据此推断实际丢包、延迟或 DPI。</p></details>
+<details id="compare"><summary>比较另一份报告</summary>
 <label>选择同协议离线 HTML　<input type="file" id="other" accept=".html"></label>
-<p id="comparison" role="status">建议在同一台电脑上使用相同连接和运动条件。低可信度报告请先复测。</p></details>
+<p id="comparison" role="status">请保持同一电脑、连接和运动条件。低可信度或旧版报告无法比较。</p></details>
+<footer>MB-MOTION-v2 · 本机离线分析 · 请用新版 Edge 或 Chrome 打开。报告内嵌完整数据，分享前请确认接收对象。</footer>
 </main>
 <script type="application/json" id="data">__MOUSEBENCH_JSON__</script>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent), r=data.Summary;
-const fmt=Math.round, pct=x=>fmt(100*x)+'%', put=(id,s)=>$(id).textContent=s;
-const duration=Math.max(0,r.ElapsedNS/1e9-1), main=r.Scales.find(a=>a.MS===r.MainMS);
-const enough=main.Rates.length>0&&r.Motion>0;
-put('confidence','可信度 '+r.Confidence);
-$('confidence').classList.toggle('warn',r.Confidence!=='高');
-if(enough){put('hz',fmt(r.Hz));put('stable',pct(r.Stability));put('p5',fmt(r.P5))}
-put('reason',r.Reasons.slice(0,2).join('。')+(r.Confidence==='低'?'。请回到程序单击复测。':''));
-put('caption','预热后 '+duration.toFixed(1)+' 秒 · 有效运动 '+(r.Active/5).toFixed(1)+' 秒 · '+main.MS+' ms 窗');
+const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent),r=data.Summary,points=data.Points;
+const fmt=Math.round,pct=x=>Number((100*x).toFixed(1))+'%',put=(id,s)=>$(id).textContent=s;
+const duration=Math.max(0,r.ElapsedNS/1e9-1),main=r.Scales.find(a=>a.MS===r.MainMS);
+const gaps=(r.Interruptions||[]).map(g=>[g.StartNS/1e9,g.EndNS/1e9]);
+const short=[];
+for(let i=1;i<points.length;i++){
+ const a=points[i-1][0],b=points[i][0];
+ if(b-a>=5e7&&b-a<3e8)short.push([a/1e9,b/1e9]);
+}
+put('score',r.Preview??'—');put('confidence','可信度 '+r.Confidence);
+for(const id of ['confidence','reason'])$(id).classList.toggle('warn',r.Confidence!=='高');
+if(main.Kept&&r.Motion){put('hz',fmt(r.Hz));put('stable',pct(r.Stability));put('p5',fmt(r.P5))}
+if(duration)put('full',fmt(r.FullHz));
+put('reason',(r.Replay?'原始数据回放 · ':'')+(r.Preview==null?'本轮不计分 · ':'未校准试验分 · ')+r.Reasons.join('。'));
+put('coverage','正式段 '+duration.toFixed(1)+' 秒，累计有效运动 '+(r.Active/5).toFixed(1)+' 秒。主窗 '+main.MS+' ms，有效覆盖 '+pct(r.Coverage)+'（'+main.Kept+' / '+main.Rates.length+'）。');
+$('gapKey').hidden=!gaps.length;$('shortKey').hidden=!short.length;
+for(const [list,long] of [[gaps,true],[short,false]]){
+ for(const [a,b] of list.slice(0,long?list.length:4)){
+  const p=document.createElement('p'),title=document.createElement(long?'b':'span');
+  title.textContent=(long?'长空档 ':'短间隙 ')+Number(((b-a)*1000).toFixed(2))+' ms　';
+  p.append(title,a.toFixed(4)+' – '+b.toFixed(4)+' 秒。'+(long?'原因未知，重叠窗口不计入参考分。':'保留在统计中。'));
+  $('breaks').append(p);
+ }
+}
+if(short.length>4)$('breaks').append('另有 '+(short.length-4)+' 次短间隙，见原始数据。');
 put('counts','原始记录 '+r.Rows+' 条（含预热）。预热后，D'+r.Device+' 非零运动 '+r.Motion+' 条，零移动 '+r.Zero+' 条，其他设备 '+r.Other+' 条，无法归属或绝对坐标 '+r.Excluded+' 条。');
-put('quality',r.Reasons.join('。')+'。多条同批占比 '+pct(r.BatchRatio)+'，队列读取 '+r.Buffered+' 条，可用间隔 '+r.Intervals+' 个，运动间隔 ≥50 ms 共 '+r.Gaps+' 次，读取异常 '+r.ReadErrors+' 次。持续一致性 '+pct(r.Consistency)+'。');
+put('quality',r.Reasons.join('。')+'。多条同批占比 '+pct(r.BatchRatio)+'，队列读取 '+r.Buffered+' 条，可用间隔 '+r.Intervals+' 个，50 至不足 300 ms 的短间隙共 '+r.Gaps+' 次，读取异常 '+r.ReadErrors+' 次。持续一致性 '+pct(r.Consistency)+'。');
 function row(id,values){const line=$(id).insertRow();for(const v of values)line.insertCell().textContent=v}
-for(const a of r.Scales)row('scales',[a.MS+' ms',...(a.Rates.length?[fmt(a.Median),fmt(a.P5),fmt(a.MAD),a.LongestLowMS]:['—','—','—','—'])]);
+for(const a of r.Scales)row('scales',[a.MS,a.Kept+' / '+a.Rates.length,...(a.Kept?[fmt(a.Mean),fmt(a.Median),fmt(a.P5),fmt(a.MAD),a.LongestLowMS]:['—','—','—','—','—'])]);
 r.Intensity.forEach((a,i)=>row('intensity',['低中高'[i],a.Windows,...[a.Distance,a.Reports].map(n=>a.Windows?fmt(n*5/a.Windows):'—')]));
-put('preview',r.Preview==null?'低可信度，本轮不计分':'未校准试验分 '+r.Preview+' / 1000');
 function statusLine(s){$('action').hidden=false;put('action',s)}
 $('download').onclick=()=>{
  const a=document.createElement('a'), bytes=Uint8Array.from(atob(data.Export),c=>c.charCodeAt(0));
- a.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));a.download='MouseBench-motion.zip';a.click();
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));a.download='MouseBench-motion-v2.zip';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  statusLine('请查看浏览器下载记录。包内含 raw.csv、summary.json 和可选补录表 metadata.csv。文件只保存在本机。');
 };
 $('retry').onclick=()=>{statusLine('切回 MouseBench 程序，单击窗口再画圈。若程序已关闭，请重新运行 EXE。离线网页不能启动采集。')};
-$('more').onclick=()=>{$('detail').open=true;$('detail').scrollIntoView()};
 $('other').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
   const text=await file.text(),tag='<script type="application/json" id="data">',i=text.indexOf(tag);
   if(i<0)throw Error();
   const b=JSON.parse(text.slice(i+tag.length,text.indexOf('</scr'+'ipt>',i))).Summary;
-  if(b.Protocol!==r.Protocol || ![b.Hz,b.P5,b.Stability].every(Number.isFinite))throw Error();
+  if(b.Protocol!==r.Protocol || ![b.Hz,b.P5,b.Stability,b.MainMS].every(Number.isFinite))throw Error();
   if([b,r].some(a=>!['高','中'].includes(a.Confidence)))return put('comparison','含低可信度报告，请先复测。');
-  put('comparison','本次 / 另一次　持续 '+fmt(r.Hz)+' / '+fmt(b.Hz)+' Hz，稳定性 '+pct(r.Stability)+' / '+pct(b.Stability)+'，P5 '+fmt(r.P5)+' / '+fmt(b.P5)+' Hz。主窗口 '+r.MainMS+' / '+b.MainMS+' ms。');
- }catch{put('comparison','无法比较。请选择同协议的完整 HTML 报告。')}
+  if(![r.Preview,b.Preview].every(Number.isFinite))throw Error();
+  put('comparison',([r,b].some(a=>a.Confidence==='中')?'含中可信度报告，建议复测。':'')+'本次 / 另一次　参考分 '+r.Preview+' / '+b.Preview+'，持续 '+fmt(r.Hz)+' / '+fmt(b.Hz)+' Hz，稳定性 '+pct(r.Stability)+' / '+pct(b.Stability)+'，P5 '+fmt(r.P5)+' / '+fmt(b.P5)+' Hz。主窗口 '+r.MainMS+' / '+b.MainMS+' ms。');
+ }catch{put('comparison','无法比较。请选择 MB-MOTION-v2 的完整 HTML 报告。')}
 };
-function draw(canvas,mode,lo,hi,a){
- const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio||1);
- if(!w||!h)return;
+const turquoise='#60e5dc',violet='#b49aff',coral='#ff9280',gold='#ffd38c',grid='#2a3c55',muted='#adbed5';
+const ids=['rate','path','delta','interval'];
+let scale=main,lo,hi,visible,valid;
+for(const a of r.Scales){
+ const button=document.createElement('button');button.textContent=a.MS+' ms';
+ button.onclick=()=>{scale=a;render()};$('scale').append(button);
+}
+for(const id of ids){
+ const canvas=$(id);
+ for(const name of ['tip','guide','marker']){
+  const el=document.createElement('div');el.className=name;el.hidden=true;canvas.parentElement.append(el);
+ }
+ canvas.onpointerleave=()=>hide(canvas);
+}
+function hide(canvas){
+ for(const el of canvas.parentElement.children)if(el!==canvas)el.hidden=true;
+}
+function tip(canvas,x,y,text,mark=false){
+ const [el,guide,marker]=canvas.parentElement.querySelectorAll('div');
+ el.textContent=text;el.hidden=false;
+ el.style.left=Math.max(0,Math.min(x+12,canvas.clientWidth-el.offsetWidth))+'px';
+ el.style.top=Math.max(0,Math.min(y-52,canvas.clientHeight-el.offsetHeight))+'px';
+ guide.hidden=mark;guide.style.left=x+'px';
+ marker.hidden=!mark;marker.style.left=x+'px';marker.style.top=y+'px';
+}
+function frame(id){
+ const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio||1);
+ hide(canvas);canvas.onpointermove=null;
  canvas.width=w*d;canvas.height=h*d;
- const c=canvas.getContext('2d'),left=53,top=13,W=w-left-12,H=h-top-30;
- c.scale(d,d);c.font='12px Segoe UI, sans-serif';c.fillStyle='#505c55';
- const line=(x,y,x1,y1,color='#d6d8cc')=>{c.beginPath();c.strokeStyle=color;c.moveTo(x,y);c.lineTo(x1,y1);c.stroke()};
- const x=t=>left+(t-lo)*W/(hi-lo);
- let v=[],unit='',hint='';
- if(mode==='rate'){
-  unit='Hz';
-  a.Rates.forEach((y,i)=>{const start=i*a.MS/1000,end=(i+1)*a.MS/1000;if(start<hi&&end>lo)v.push([Math.max(lo,start),y,Math.min(hi,end)])});
-  hint='每 '+a.MS+' ms 的非零运动回报率。完整窗口均保留。';
- }else{
-  for(const [ns,X,Y,dx,dy,dt,gap] of data.Points){
-   const t=ns/1e9;if(t<lo||t>=hi)continue;
-   if(mode==='path')v.push([t,X,Y,gap]);
-   if(mode==='delta')v.push([t,dx,dy,gap]);
-   if(mode==='interval'&&dt)v.push([t,dt/1e6]);
+ const c=canvas.getContext('2d');c.scale(d,d);c.font='12px Segoe UI, sans-serif';c.lineJoin='round';
+ const l=id==='path'?12:45,u=id==='rate'?27:12,b=h-25,e=w-9,W=e-l,H=b-u;
+ const X=t=>l+(t-lo)*W/(hi-lo);
+ function line(x1,y1,x2,y2,color=grid){
+  c.strokeStyle=color;c.lineWidth=1;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+ }
+ function label(text,x,y,color=muted,align='center'){c.fillStyle=color;c.textAlign=align;c.fillText(text,x,y)}
+ function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
+ function axes(ticks,Y){
+  const n=w>750?8:4;
+  for(let i=0;i<=n;i++){
+   const t=lo+(hi-lo)*i/n,x=X(t);
+   line(x,u,x,b);
+   label(Number(t.toFixed(hi-lo<1?3:2))+' s',x,h-5,muted,i===n?'right':i?'center':'left');
   }
-  unit=mode==='interval'?'ms':'counts';
-  hint={path:'等比例累计位移，绿色为起点，紫色为终点。中断处断线。',delta:'蓝色为 ΔX，紫色为 ΔY。同批数据使用同一观察时间。',interval:'只画相邻且独立读取的非零运动观察间隔。批量和未知间隔留空。'}[mode];
- }
- if(canvas.id==='plot'){
-  put('legend',hint);put('tip',lo.toFixed(2)+' – '+hi.toFixed(2)+' 秒　'+v.length+' 个样本');
- }
- canvas.onpointermove=null;
- if(!v.length||!r.Motion){c.fillText('此时段无可用样本',left,h/2);return}
- const dot=(x,y,color,size=2)=>{c.fillStyle=color;c.fillRect(x-size/2,y-size/2,size,size)};
- if(mode==='path'){
-  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-  for(const [,X,Y] of v){x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y)}
-  const k=Math.min((w-30)/Math.max(1,x1-x0),(h-36)/Math.max(1,y1-y0));
-  const X=p=>w/2+(p[1]-(x0+x1)/2)*k,Y=p=>(h-20)/2+(p[2]-(y0+y1)/2)*k;
-  c.beginPath();c.strokeStyle='#235d48';
-  v.forEach((p,i)=>{if(!i||p[3])c.moveTo(X(p),Y(p));else c.lineTo(X(p),Y(p))});c.stroke();
-  c.fillText('X '+(x1-x0)+' × Y '+(y1-y0)+' counts',12,h-5);
-  dot(X(v[0]),Y(v[0]),'#235d48',7);dot(X(v.at(-1)),Y(v.at(-1)),'#9b49a2',6);
-  return;
- }
- let max=0;
- for(const p of v)max=Math.max(max,Math.abs(p[1]),mode==='delta'?Math.abs(p[2]):0);
- max=max?max*1.07:4;
- if(mode!=='interval')max=Math.max(4,Math.ceil(max/4)*4);
- const min=mode==='delta'?-max:0, y=n=>top+(max-n)*H/(max-min);
- c.textAlign='left';c.fillText(unit,1,h-7);
- for(let j=0;j<=4;j++){
-  const value=max-(max-min)*j/4;
-  line(left,y(value),left+W,y(value));
-  c.textAlign='right';c.fillText(String(Number(value.toFixed(mode==='interval'?3:0))),left-7,y(value)+4);
-  c.textAlign=j===4?'right':j?'center':'left';
-  c.fillText(Number((lo+(hi-lo)*j/4).toFixed(3))+' s',left+W*j/4,h-7);
- }
- if(mode==='rate'){
-  c.strokeStyle='#235d48';c.lineWidth=2;c.beginPath();
-  v.forEach(([start,hz,end],i)=>{if(!i)c.moveTo(x(start),y(hz));else c.lineTo(x(start),y(hz));c.lineTo(x(end),y(hz))});c.stroke();
- }else if(mode==='interval'){
-  for(const p of v)dot(x(p[0]),y(p[1]),'#235d48');
- }else{
-  for(const j of [1,2]){
-   c.strokeStyle=j===1?'#375cd7':'#9b49a2';c.beginPath();
-   v.forEach((p,i)=>{if(!i||p[3])c.moveTo(x(p[0]),y(p[j]));else c.lineTo(x(p[0]),y(p[j]))});c.stroke();
+  for(const v of ticks){line(l,Y(v),e,Y(v),v===0?'#455b77':grid);label(v,l-7,Y(v)+4,muted,'right')}
+  for(const [a,z] of gaps){
+   if(a>=hi||z<=lo)continue;
+   const x1=X(Math.max(a,lo)),x2=X(Math.min(z,hi));
+   c.save();c.beginPath();c.rect(x1,u,x2-x1,H);c.clip();c.fillStyle='#ff80681a';c.fillRect(x1,u,x2-x1,H);
+   for(let xx=x1-H;xx<x2;xx+=9)line(xx,b,xx+H,u,'#ff928033');
+   c.restore();
+   line(x1,u,x1,b,coral);line(x2,u,x2,b,coral);
+   if(id==='rate')label('空档 '+fmt((z-a)*1000)+' ms',Math.max(l+36,Math.min(e-42,(x1+x2)/2)),14,coral);
   }
  }
- if(canvas.id==='plot')canvas.onpointermove=e=>{
-  const t=lo+(hi-lo)*(e.offsetX-left)/W;
-  let i=0,j=v.length;
-  while(i+1<j){const m=(i+j)>>1;if(v[m][0]<=t)i=m;else j=m}
-  const p=v[i];put('tip',p[0].toFixed(4)+' s　'+(mode==='delta'?p[1]+' / '+p[2]:Number(p[1].toFixed(4)))+' '+unit);
+ function hover(f){
+  canvas.onpointermove=ev=>{
+   const x=ev.offsetX,t=lo+(hi-lo)*(x-l)/W;
+   if(x<l||x>=e)return hide(canvas);
+   const g=gaps.find(([a,z])=>a<t&&t<z);
+   const text=g?'长空档 · 原因未知\n'+g[0].toFixed(4)+' – '+g[1].toFixed(4)+' s':f(t);
+   if(text)tip(canvas,x,ev.offsetY,text);else hide(canvas);
+  };
+ }
+ return {canvas,c,w,h,l,u,b,e,W,H,X,line,label,dot,axes,hover};
+}
+function wave(){
+ const {c,l,u,b,e,H,X,axes,label,dot,hover}=frame('rate');
+ const step=scale.MS/1000,rate=scale.Rates;
+ put('kept',scale.MS+' ms 窗 · 保留 '+scale.Kept+' / '+rate.length);
+ const max=Math.max(4,...rate),unit=10**Math.max(0,Math.floor(Math.log10(max))-1);
+ const tick=Math.ceil(max*1.04/4/unit)*unit;
+ const Y=v=>b-H*v/(4*tick);
+ axes([0,tick,2*tick,3*tick,4*tick],Y);
+ const fill=c.createLinearGradient(0,u,0,b);fill.addColorStop(0,'#3ef2e75c');fill.addColorStop(1,'#27b8db02');
+ let segment=[];
+ function flush(){
+  if(!segment.length)return;
+  const path=new Path2D();path.moveTo(...segment[0]);
+  for(const p of segment)path.lineTo(...p);
+  c.lineWidth=2;c.strokeStyle=turquoise;c.shadowBlur=6;c.shadowColor='#51d6dd88';c.stroke(path);c.shadowBlur=0;
+  path.lineTo(segment.at(-1)[0],b);path.lineTo(segment[0][0],b);path.closePath();c.fillStyle=fill;c.fill(path);segment=[];
+ }
+ for(let i=0;i<rate.length;i++){
+  if(i*step>=hi||(i+1)*step<=lo)continue;
+  if(scale.Omit[i]){flush();continue}
+  const x=X(Math.max(lo,i*step)),y=Y(rate[i]),end=X(Math.min(hi,(i+1)*step));
+  segment.push([x,y],[end,y]);
+ }
+ flush();
+ for(const [a,z] of short){
+  const t=(a+z)/2,i=Math.floor(t/step);
+  if(t>=lo&&t<hi&&i<rate.length&&!scale.Omit[i])dot(X(t),Y(rate[i]),4,gold);
+ }
+ if(!r.Motion)label('无非零运动记录',(l+e)/2,u+H/2);
+ hover(t=>{
+  const i=Math.floor(t/step);
+  if(i>=rate.length)return '尾段不足一个完整窗口';
+  return (i*step).toFixed(2)+' – '+((i+1)*step).toFixed(2)+' s\n'+rate[i]+' Hz'+(scale.Omit[i]?' · 空档边界窗，已排除':'');
+ });
+}
+function trajectory(){
+ const {canvas,c,w,h,l,W,H,line,dot,label}=frame('path');
+ if(!visible.length){put('extent','');return label('所选时段无运动样本',w/2,h/2)}
+ let xl=Infinity,xh=-Infinity,yl=Infinity,yh=-Infinity;
+ for(const [,x,y] of visible){xl=Math.min(xl,x);xh=Math.max(xh,x);yl=Math.min(yl,y);yh=Math.max(yh,y)}
+ const k=Math.min((W-14)/Math.max(1,xh-xl),(H-14)/Math.max(1,yh-yl));
+ const X=p=>w/2+(p[1]-(xl+xh)/2)*k,Y=p=>(h-12)/2+(p[2]-(yl+yh)/2)*k;
+ for(let i=0;i<W/2;i+=36){line(w/2+i,6,w/2+i,h-10);if(i)line(w/2-i,6,w/2-i,h-10)}
+ for(let i=0;i<h-10;i+=36)line(l,i,l+W,i);
+ put('extent',(xh-xl)+' × '+(yh-yl)+' counts');
+ const stride=Math.max(1,Math.ceil(visible.length/120));
+ c.lineWidth=1.55;
+ for(let i=0;i<visible.length;i+=stride){
+  const f=i/visible.length;
+  c.strokeStyle='rgba('+fmt(96+84*f)+','+fmt(229-75*f)+','+fmt(220+35*f)+',0.82)';
+  c.beginPath();
+  for(let j=i;j<Math.min(i+stride,visible.length);j++){
+   const p=visible[j];
+   if(!j||p[6])c.moveTo(X(p),Y(p));
+   else{if(j===i)c.moveTo(X(visible[j-1]),Y(visible[j-1]));c.lineTo(X(p),Y(p))}
+  }
+  c.stroke();
+ }
+ const start=visible[0],end=visible.at(-1);
+ dot(X(start),Y(start),6,turquoise);dot(X(start),Y(start),3,'#10283d');
+ c.save();c.translate(X(end),Y(end));c.rotate(Math.PI/4);c.fillStyle=violet;c.fillRect(-5,-5,10,10);c.restore();
+ canvas.onpointermove=ev=>{
+  let best=Infinity,near;
+  for(const p of visible){
+   const d=(X(p)-ev.offsetX)**2+(Y(p)-ev.offsetY)**2;
+   if(d<best){best=d;near=p}
+  }
+  tip(canvas,X(near),Y(near),(near[0]/1e9).toFixed(4)+' s\nX '+near[1]+'   Y '+near[2],true);
  };
 }
-function render(){
- const end=Math.max(.001,duration);
- draw($('trend'),'rate',0,end,main);
- if(!$('charts').open)return;
- const span=Math.min(end,Number($('zoom').value)||end),lo=(end-span)*Number($('offset').value)/1000;
- $('offset').hidden=span>=end;$('scale').hidden=$('mode').value!=='rate';
- draw($('plot'),$('mode').value,lo,lo+span,r.Scales[$('scale').selectedIndex]);
+function nearest(rows,t){
+ let i=0,j=rows.length;
+ while(i<j){const m=(i+j)>>1;if(rows[m][0]<t*1e9)i=m+1;else j=m}
+ if(i===rows.length||i&&t*1e9-rows[i-1][0]<rows[i][0]-t*1e9)i--;
+ return rows[i];
 }
-for(const id of ['mode','scale','zoom','offset'])$(id).oninput=render;
-$('charts').ontoggle=render;window.addEventListener('resize',render);render();
+function delta(){
+ const {c,u,b,H,X,axes,hover,label,W,l}=frame('delta');
+ let max=1;
+ for(const p of visible)max=Math.max(max,Math.abs(p[3]),Math.abs(p[4]));
+ const mid=Math.max(1,fmt(Math.sinh(Math.asinh(max)/2)));
+ const Y=n=>u+H/2-Math.asinh(n)*H/2/Math.asinh(max);
+ axes(max>2?[-max,-mid,0,mid,max]:[-max,0,max],Y);
+ if(!visible.length)return label('所选时段无运动样本',l+W/2,b-H/2);
+ for(const j of [3,4]){
+  c.strokeStyle=j===3?'#60e5dcaa':'#b49affaa';c.lineWidth=1;c.beginPath();
+  for(const p of visible){
+   const x=X(p[0]/1e9),y=Y(p[j]);
+   if(p[6])c.moveTo(x,y);else c.lineTo(x,y);
+  }
+  c.stroke();
+ }
+ hover(t=>{const p=nearest(visible,t);return (p[0]/1e9).toFixed(5)+' s\nΔX '+p[3]+'   ΔY '+p[4]});
+}
+function intervals(){
+ const {c,l,W,b,H,X,axes,hover,label}=frame('interval');
+ let min=Infinity,max=0;
+ for(const p of valid){min=Math.min(min,p[5]/1e6);max=Math.max(max,p[5]/1e6)}
+ put('available',valid.length+' 个间隔 · ms');
+ const first=valid.length?Math.floor(Math.log10(min)):-2,last=valid.length?Math.max(first+1,Math.ceil(Math.log10(max))):1;
+ const Y=n=>b-(Math.log10(n)-first)*H/(last-first);
+ const ticks=[];for(let i=first;i<=last;i+=Math.ceil((last-first)/5))ticks.push(Number((10**i).toPrecision(2)));
+ axes(ticks,Y);
+ if(!valid.length)return label('所选时段无可用间隔',l+W/2,b-H/2);
+ for(const p of valid){
+  const ms=p[5]/1e6,size=ms>=50?5:2;
+  c.fillStyle=ms>=300?coral:ms>=50?gold:'#73c7ffc9';
+  c.fillRect(X(p[0]/1e9)-size/2,Y(ms)-size/2,size,size);
+ }
+ hover(t=>{const p=nearest(valid,t);return (p[0]/1e9).toFixed(5)+' s\n'+Number((p[5]/1e6).toFixed(4))+' ms'});
+}
+function render(){
+ const end=Math.max(.001,duration),span=Math.min(end,Number($('zoom').value)||end);
+ lo=(end-span)*Number($('offset').value)/1000;hi=lo+span;
+ $('offset').hidden=span>=end;
+ put('range','四图联动　'+lo.toFixed(2)+' – '+hi.toFixed(2)+' s');
+ Array.from($('scale').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(r.Scales[i]===scale)));
+ visible=points.filter(p=>p[0]>=lo*1e9&&p[0]<hi*1e9);
+ valid=visible.filter(p=>p[5]>0);
+ wave();trajectory();delta();intervals();
+}
+$('zoom').oninput=render;
+let task;
+function schedule(){cancelAnimationFrame(task);task=requestAnimationFrame(render)}
+$('offset').oninput=schedule;window.addEventListener('resize',schedule);render();
 </script></body></html>
