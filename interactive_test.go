@@ -71,7 +71,7 @@ func TestFullReport(t *testing.T) {
 			t.Fatal(err)
 		}
 		html := string(b)
-		for _, want := range []string{appTitle, protocol, "Polling Quality", "Device Activity Timeline", "Motion Signature", "Motion Replay", "Speed Map", "Motion Density", "Direction Radar", "3D Motion Helix", "Polling Spectrum", "XY Oscilloscope", "Clean View", "3840x2160", "2160x3840", "2160x2160", "2160x2880", "Box zoom", "GIF89a", "video/mp4", "No report selected"} {
+		for _, want := range []string{appTitle, protocol, "Polling Quality", "Device Activity Timeline", "Motion Signature", "Motion Replay", "Zero-motion Report Rate", "Integrity 1.4", "zero-reports", "interval-distribution", "Speed Map", "Motion Density", "Direction Radar", "3D Motion Helix", "Polling Spectrum", "XY Oscilloscope", "Clean View", "3840x2160", "2160x3840", "2160x2160", "2160x2880", "Box zoom", "GIF89a", "video/mp4", "No report selected"} {
 			if !strings.Contains(html, want) {
 				t.Fatal(want)
 			}
@@ -84,5 +84,43 @@ func TestFullReport(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+	}
+}
+
+func TestInputKindsAndTiedClock(t *testing.T) {
+	for _, tc := range []struct {
+		e    event
+		want string
+	}{
+		{event{}, "unknown"}, {event{Device: 1, Flags: 1, DX: 3}, "absolute"},
+		{event{Device: 1, DX: 1, Buttons: 1}, "motion"}, {event{Device: 1, Buttons: 1}, "button"},
+		{event{Device: 1, Buttons: 0xff880400}, "wheel"}, {event{Device: 1, Buttons: 0x801}, "combined"},
+		{event{Device: 1, RawButtons: 1}, "special"}, {event{Device: 1}, "zero"},
+	} {
+		if got := inputKind(&tc.e); got != tc.want {
+			t.Errorf("%v got %s, want %s", tc.e, got, tc.want)
+		}
+	}
+	s := newSession(time.Time{})
+	for i, v := range []int{0, 1, 1, 2, 3} {
+		s.add(warmup+time.Duration(v)*time.Millisecond, 1, event{Batch: i, Size: 1, DX: 1})
+	}
+	s.advance(deadline)
+	d, err := process(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(d.Export), int64(len(d.Export)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := z.Open("raw.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil || rows[2][15] != "" || rows[3][15] != "" || rows[4][15] != "" || rows[5][15] != "1000000" {
+		t.Fatal(rows, err)
 	}
 }

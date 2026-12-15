@@ -100,12 +100,35 @@ type saved struct {
 
 var ready = make(chan saved, 1)
 
+// All native capture paths run on the window thread. One QPC read per
+// direct message or buffer preserves the host clock without splitting batches.
+var (
+	counter                             = kernel.NewProc("QueryPerformanceCounter")
+	frequency                           = kernel.NewProc("QueryPerformanceFrequency")
+	counterStart, counterHz, counterNow int64
+)
+
+func resetClock() {
+	frequency.Call(uintptr(unsafe.Pointer(&counterHz)))
+	counter.Call(uintptr(unsafe.Pointer(&counterStart)))
+}
+
+func captureTime(s *session) time.Duration {
+	if counterHz <= 0 {
+		return time.Since(s.start)
+	}
+	counter.Call(uintptr(unsafe.Pointer(&counterNow)))
+	ticks := counterNow - counterStart
+	return time.Duration(float64(ticks) * float64(time.Second) / float64(counterHz))
+}
+
 func start(h handle, mode string, key uintptr) {
 	if !engineReady || state == "run" || state == "saving" {
 		return
 	}
 	record = newSession(time.Now())
 	record.mode = mode
+	resetClock()
 	if key != 0 {
 		record.lock(key, record.register(key, tagsFor(key)))
 	}
@@ -133,7 +156,7 @@ func finish(h handle, reason string) {
 	s := record
 	record = nil
 	if reason != "" {
-		s.advance(time.Since(s.start))
+		s.advance(captureTime(s))
 		s.reason = reason
 	}
 	for key, d := range s.devices {
@@ -198,7 +221,7 @@ func receive(l uintptr) {
 	n, _, _ := getRaw.Call(l, 0x10000003, uintptr(unsafe.Pointer(&sample)), uintptr(unsafe.Pointer(&size)), unsafe.Sizeof(rawHeader{}))
 	if uint32(n) != 0xffffffff && n >= unsafe.Sizeof(sample) {
 		record.batch++
-		noteRaw(time.Since(record.start), &sample, 1, false)
+		noteRaw(captureTime(record), &sample, 1, false)
 	} else {
 		record.errors++
 	}
@@ -212,7 +235,7 @@ func receive(l uintptr) {
 			record.errors++
 			break
 		}
-		d := time.Since(record.start)
+		d := captureTime(record)
 		record.batch++
 		data := unsafe.Slice((*byte)(unsafe.Pointer(&batch[0])), int(unsafe.Sizeof(batch)))
 		for k, off := uintptr(0), 0; k < n; k++ {
@@ -238,7 +261,7 @@ func receive(l uintptr) {
 	}
 }
 func tick(h handle) {
-	if record.advance(time.Since(record.start)) {
+	if record.advance(captureTime(record)) {
 		finish(h, "")
 		return
 	}
@@ -261,10 +284,21 @@ func tick(h handle) {
 		case !b.enough():
 			prompt = "Draw larger circles a little faster"
 		default:
-			prompt = "Keep drawing steady circles"
+			prompt = fmt.Sprintf("Steady motion   ·   %.0f counts/s", b.distance*5)
+			if n >= 2 && dev.bins[n-2].paused {
+				prompt = "Motion resumed. Keep circling."
+			}
 		}
 	}
 	progress = dev.active
+	if record.mode != multi && record.elapsed >= warmup {
+		for _, other := range record.tracks {
+			if other != dev && other.lastMotion >= warmup && record.elapsed-other.lastMotion < longGap {
+				prompt = fmt.Sprintf("D%d also moved. Use D%d alone.", other.id, dev.id)
+				break
+			}
+		}
+	}
 	if record.mode == multi {
 		for _, d := range record.tracks {
 			if d.active > 0 && d.active < progress {

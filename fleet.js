@@ -1,5 +1,5 @@
 // Local-only archive reader. Never load imported markup, paths or scripts.
-const v3 = motionV3,
+const v4 = motionV4,
   decoder = new TextDecoder(),
   encoder = new TextEncoder();
 const tones = ['#60c6ff', '#ff984e', '#4ad19c', '#de9bff', '#e5c94e', '#fb80ad', '#92a5ff', '#75dfdc'];
@@ -14,7 +14,7 @@ async function unzip(bytes) {
   const u16 = (i) => view.getUint16(i, true),
     u32 = (i) => view.getUint32(i, true);
   const end = bytes.length - 22;
-  if (end < 0 || u32(end) !== 0x06054b50 || u16(end + 10) > 80) throw Error('Invalid archive');
+  if (end < 0 || u32(end) !== 0x06054b50 || u16(end + 10) > 160) throw Error('Invalid archive');
   let k = u32(end + 16),
     files = new Map();
   for (let n = 0; n < u16(end + 10); n++) {
@@ -53,15 +53,18 @@ async function unzip(bytes) {
   }
   const csv = files.get('raw.csv'),
     source = JSON.parse(files.get('source.json') || files.get('summary.json'));
-  const list = v3.parse(csv, source);
+  const list = v4.parse(csv, source);
   const edits = JSON.parse(files.get('analysis.json') || '[]');
   const run = { csv, source, list };
   for (const d of list) {
     d.run = run;
     const saved = edits.find((x) => x.Device === d.Device);
     if (!saved) continue;
+    if (Number.isFinite(saved.saved13)) d.saved13 = saved.saved13;
+    if (source.Protocol === 'MB-MOTION-v3' && !saved.Integrity && Number.isFinite(saved.Quality))
+      d.saved13 = saved.Quality;
     if (saved.Confirmed && Number.isInteger(saved.Target) && saved.Target > 0 && saved.Target <= 100000)
-      v3.score(d, saved.Target);
+      v4.score(d, saved.Target);
     for (const f of fields) d.meta[f] = String(saved.meta?.[f] || '').slice(0, 48);
   }
   return run;
@@ -142,6 +145,11 @@ function exportRaw() {
       Confidence,
       Grade,
       Original,
+      V13,
+      saved13,
+      Observed,
+      Effective,
+      integrity: Integrity,
       Legacy,
       Origin,
       Hz,
@@ -159,6 +167,11 @@ function exportRaw() {
       Confidence,
       Grade,
       Original,
+      V13,
+      saved13,
+      Observed,
+      Effective,
+      Integrity,
       Legacy,
       Origin,
       Hz,
@@ -174,11 +187,12 @@ function exportRaw() {
         name,
         bytes: encoder.encode(typeof value === 'string' ? value : JSON.stringify(value, null, 2)),
       });
+  integrityFiles(list, add);
   add('raw.csv', csv);
   add('source.json', source);
   add('summary.json', {
     ...source,
-    Protocol: v3.protocol,
+    Protocol: v4.protocol,
     Devices: analysis,
     Preview: null,
     SourceProtocol: source.Protocol,
@@ -204,8 +218,10 @@ function exportRaw() {
       ),
     ].join('\r\n') + '\r\n',
   );
-  const grouped = new Map(list.map((d) => ['D' + d.Device, [v3.columns]]));
-  for (const line of csv.split(/\r?\n/).slice(1)) if (line) grouped.get(line.split(',', 3)[1]).push(line);
+  const grouped = new Map(list.map((d) => ['D' + d.Device, [csv.split(/\r?\n/, 1)[0]]]));
+  const deviceColumn = csv.split(/\r?\n/, 1)[0].split(',').indexOf('device');
+  for (const line of csv.split(/\r?\n/).slice(1))
+    if (line) grouped.get(line.split(',', deviceColumn + 1)[deviceColumn]).push(line);
   for (const [key, lines] of grouped) add(key + '/raw.csv', lines.join('\r\n') + '\r\n');
   downloadBlob(imageZip(files), exportFile(list, 'Round-Raw', 'zip'));
   statusLine(
@@ -239,19 +255,28 @@ function setupControls() {
     ...devices.map((d) => new Option(deviceName(d) + (d.primary ? ' · Primary' : ''), d.index)),
   );
   $('device').value = r.index;
-  $('target').value = r.Confirmed ? (v3.standard.includes(r.Target) ? String(r.Target) : 'Custom') : '0';
+  $('target').value = r.Confirmed ? (v4.standard.includes(r.Target) ? String(r.Target) : 'Custom') : '0';
   $('custom').value = r.Target;
   $('custom').hidden = $('apply').hidden = $('target').value !== 'Custom';
   for (const f of fields) $(f).value = r.meta[f] || '';
   $('timeline').hidden = devices.length === 1;
   $('session').textContent =
-    (r.run.source.Mode || 'Legacy replay') + ' · ' + deviceName(r) + ' · MB-MOTION-v3';
+    (['Quick Test', 'Multi-Mouse Test', 'Benchmark'].includes(r.run.source.Mode)
+      ? r.run.source.Mode
+      : 'Legacy replay') +
+    ' · ' +
+    deviceName(r) +
+    ' · MB-MOTION-v4';
   $('original').textContent =
     (r.ident || 'VID / PID unavailable') +
     ' · Initial estimate ' +
     r.Original.Target +
-    ' Hz · Original v3 quality ' +
+    ' Hz · Initial v4 quality ' +
     (r.Original.Quality?.toFixed(2) ?? '—') +
+    ' · 1.3 quality ' +
+    oldQuality(r) +
+    ' / Performance ' +
+    (r.V13.Performance ?? 'N/A') +
     ' · Source ' +
     r.Origin +
     (r.Legacy == null ? '' : ' · Legacy score ' + r.Legacy + ' / 1000 (separate protocol)');
@@ -329,7 +354,7 @@ function setupControls() {
   const bench = nativeRuns.map((run) => run.list.find((d) => d.primary));
   $('bench').hidden = nativeRuns[0].source.Mode !== 'Benchmark';
   if (!$('bench').hidden) {
-    const qs = v3.sorted(bench.filter((d) => d?.Quality != null).map((d) => d.Quality));
+    const qs = v4.sorted(bench.filter((d) => d?.Quality != null).map((d) => d.Quality));
     const spread = qs[2] - qs[0];
     $('bench').textContent =
       qs.length !== 3
@@ -343,6 +368,7 @@ function setupControls() {
             ? 'Retest with consistent settings and motion.'
             : 'Consistent rounds.');
   }
+  showIntegrity();
   paintCards();
 }
 function paintCards() {
@@ -370,13 +396,13 @@ function paintCards() {
         small,
       );
       for (const t of [
+        'Zero ' + precise(d.integrity.fullZeroRate) + ' · 1.3 ' + oldQuality(d),
+        'Observed ' + hzText(d.Observed) + ' · Effective ' + hzText(d.Effective),
         d.Motion + ' events · ' + (d.Active / 5).toFixed(1) + ' s active',
         d.Quality == null
           ? 'Activity only'
           : fmt(d.Hz) + ' Hz / ' + d.Target + ' ' + (d.Confirmed ? 'confirmed' : 'estimated'),
-        d.Quality == null
-          ? ''
-          : pct(d.Stability) + ' stable · P5 ' + fmt(d.P5) + ' · Perf ' + d.Performance,
+        d.Quality == null ? '' : pct(d.Stability) + ' stable · P5 ' + fmt(d.P5) + ' · Perf ' + d.Performance,
         d.Legacy == null ? '' : d.Origin + ' original ' + d.Legacy + ' (separate)',
       ]) {
         if (t) {
@@ -398,11 +424,11 @@ function updateTarget(hz) {
     statusLine('Choose a whole target from 1 to 100000 Hz.');
     return;
   }
-  v3.score(r, hz);
+  v4.score(r, hz);
   if (r.primary && nativeRuns.includes(r.run) && r.run.source.Mode === 'Benchmark')
     for (const run of nativeRuns) {
       const d = run.list.find((x) => x.primary);
-      if (d) v3.score(d, hz);
+      if (d) v4.score(d, hz);
     }
   selectDevice(r);
 }
@@ -454,8 +480,7 @@ function initFleet() {
         runs.push(...incoming);
         count++;
       }
-      $('comparison').textContent =
-        'Compared using MB-MOTION-v3 only. Earlier scores are shown separately.';
+      $('comparison').textContent = 'Compared using MB-MOTION-v4 only. Earlier scores are shown separately.';
     } catch {
       $('comparison').textContent =
         'Import stopped. Choose a valid MouseBench ZIP or HTML with embedded raw data. Limit 16 rounds.';
@@ -469,8 +494,7 @@ function initFleet() {
   };
   $('units').onchange = $('overlay').onchange = () => drawOverlay();
   document.addEventListener('fullscreenchange', () => {
-    $('tFull').textContent =
-      document.fullscreenElement === $('timeline') ? 'Exit fullscreen' : 'Fullscreen';
+    $('tFull').textContent = document.fullscreenElement === $('timeline') ? 'Exit fullscreen' : 'Fullscreen';
     schedule();
   });
   $('tPNG').onclick = () => hd('timeline');
@@ -807,11 +831,7 @@ function drawOverlay(cv = $('overlayPlot'), hd = false) {
       if (mode === 3)
         for (let axis = 0; axis < 2; axis++)
           stroke(
-            p.map((q) => [
-              X(sec(q)),
-              top + height * (0.25 + axis * 0.5 - (q[3 + axis] / max) * 0.24),
-              q[6],
-            ]),
+            p.map((q) => [X(sec(q)), top + height * (0.25 + axis * 0.5 - (q[3 + axis] / max) * 0.24), q[6]]),
             d.color,
           );
       if (mode === 4)
@@ -842,7 +862,7 @@ function drawOverlay(cv = $('overlayPlot'), hd = false) {
           .join(' · '),
     );
   else {
-    label(note + ' · MB-MOTION-v3', w / 2, h - 12, 'center', width * 0.65);
+    label(note + ' · MB-MOTION-v4', w / 2, h - 12, 'center', width * 0.65);
     devices.forEach((d, i) => {
       const step = w / devices.length,
         x = i * step;
@@ -864,6 +884,7 @@ function replayFleet(t) {
   const box = $('overlayPlot').getBoundingClientRect();
   if (box.bottom > 0 && box.top < innerHeight && [1, 2, 3].includes($('overlay').selectedIndex))
     drawOverlay();
+  moveHead(t);
   $('tPlay').textContent = running && t < hi ? 'Pause' : 'Play';
 }
 
@@ -880,6 +901,7 @@ function prepareShare() {
   $('shareOptions').onchange = () => {
     $('rival').hidden = ![1, 3].includes($('layout').selectedIndex);
     $('visual').disabled = $('layout').value !== 'Solo';
+    if (isWide()) $('visual').value = 'integrity';
     refreshCards();
   };
 }
@@ -915,7 +937,7 @@ function comparisonCard(c, theme, t, palette) {
     c.fillRect(40, 76, 620, 3);
   }
   print('MouseBench   /   ' + $('layout').value, 40, 60, 30, accent, theme === 'B' ? 460 : 630);
-  print('Polling Quality    /    MB-MOTION-v3    /    Uncalibrated', 40, 102, 21, palette.muted);
+  print('Polling Quality    /    MB-MOTION-v4    /    Uncalibrated', 40, 102, 21, palette.muted);
   group.forEach((d, i) => {
     const top = 134 + step * i;
     c.fillStyle = theme === 'C' ? accent : d.color;
@@ -960,5 +982,5 @@ function comparisonCard(c, theme, t, palette) {
     if (x >= 0 && t - sec(d.points[x]) < 0.05)
       dot(c, 60 + (605 * t) / Math.max(duration, 0.001), top + step * 0.85, 4, d.color);
   });
-  print('Motion 1.3   /   ' + designs[theme] + '   /   Windows', 40, 930, 20, palette.muted);
+  print('Motion 1.4   /   ' + designs[theme] + '   /   Windows', 40, 930, 20, palette.muted);
 }

@@ -10,13 +10,13 @@ const (
 	quick         = "Quick Test"
 	multi         = "Multi-Mouse Test"
 	benchmark     = "Benchmark"
-	protocol      = "MB-MOTION-v3"
+	protocol      = "MB-MOTION-v4"
 	longGap       = 300 * time.Millisecond
 	warmup        = time.Second
 	window        = 200 * time.Millisecond
 	targetWindows = 40
 	deadline      = 20 * time.Second
-	appTitle      = "MouseBench Motion 1.3 for Windows"
+	appTitle      = "MouseBench Motion 1.4 for Windows"
 	complete      = "Complete"
 	timeout       = "Time limit reached. Keep moving and try again."
 )

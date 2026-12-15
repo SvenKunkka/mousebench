@@ -1,6 +1,6 @@
-// MB-MOTION-v3. The same pure analysis runs on new captures and legacy raw data.
-const motionV3 = (() => {
-  const protocol = 'MB-MOTION-v3',
+// MB-MOTION-v4. The same pure analysis runs on new captures and legacy raw data.
+const motionV4 = (() => {
+  const protocol = 'MB-MOTION-v4',
     standard = [125, 250, 500, 1000, 2000, 4000, 8000];
   const sorted = (v) => v.slice().sort((a, b) => a - b);
   const mean = (v) => v.reduce((s, n) => s + n, 0) / Math.max(1, v.length);
@@ -47,7 +47,7 @@ const motionV3 = (() => {
     ['S+', 'S', 'A+', 'A', 'B', 'C', 'D', 'Needs Review'][
       [99, 97, 94, 90, 85, 80, 70, 0].findIndex((x) => q >= x)
     ];
-  function score(d, target = 0) {
+  function baseline(d, target = 0) {
     const m = d.main,
       unit = 1000 / m.MS,
       med = m.Median,
@@ -91,6 +91,7 @@ const motionV3 = (() => {
       ['Recovery', 5, 1 - recovery],
     ];
     const q = d.terms.reduce((sum, [, w, f]) => sum + w * f, 0);
+    d.unrounded = q;
     d.Quality = d.Status === 'Insufficient Data' ? null : +q.toFixed(2);
     d.Performance =
       d.Quality == null ? null : Math.round((1000 * Math.min(1, Math.pow(hz / 8000, 0.25)) * q) / 100);
@@ -99,6 +100,16 @@ const motionV3 = (() => {
   }
   function analyze(d, s, total, excluded) {
     const pts = d.points;
+    // A single direct read can still share a coarse host timestamp.
+    let motionIndex = 0;
+    d.Intervals = 0;
+    for (const [i, e] of d.events.entries()) {
+      if (e.kind !== 'motion') continue;
+      const point = pts[motionIndex++];
+      if (independent(d.events[i - 1], e) && d.events[i - 1].kind === 'motion')
+        point[5] = e.t - d.events[i - 1].t;
+      if (point[5]) d.Intervals++;
+    }
     d.Motion = pts.length;
     d.FullHz = d.duration ? (d.Motion * 1e9) / d.duration : 0;
     d.Other = total - d.Motion;
@@ -179,15 +190,15 @@ const motionV3 = (() => {
       warn('Concurrent movement in single-mouse mode. Repeat alone.');
     if (d.BatchRatio > 0.1 || d.Buffered > d.Motion * 0.25)
       warn('Queue load limits timing precision.', d.BatchRatio > 0.5 || d.Buffered > d.Motion * 0.75);
-    if (d.Intervals < Math.max(2, d.Motion * 0.05)) warn('Too few individually timed intervals.', true);
+
     if (d.Interruptions.length)
       warn('Long gaps detected. Keep moving to fill eight seconds.', d.Interruptions.length > 1);
     if (d.Gaps) warn('Short gaps retained in the score.', d.Gaps >= 4);
     if (d.Active < 40 || d.Coverage < 0.75 || d.Scales[3].Kept < 6)
       warn('Limited active time or coverage. Repeat for a grade.', true);
-    if (d.Zero > d.Motion * 0.25) warn('Frequent stationary reports.', d.Zero > d.Motion);
+
     if (d.Active < kept.length * 0.9) warn('Limited sustained movement.', d.Active < kept.length * 0.75);
-    if (!d.Reasons.length) d.Reasons.push('Sufficient motion. No timing warnings.');
+
     d.Status =
       !d.Device || d.Motion < 16 || m.MS * m.Kept < 200 || !m.Median
         ? 'Insufficient Data'
@@ -201,15 +212,251 @@ const motionV3 = (() => {
     d.Origin = s.Protocol;
     d.Legacy = d.Replay && d.Device === s.Device && Number.isFinite(s.Preview) ? s.Preview : null;
     d.meta = {};
+    baseline(d);
+    d.V13 = { Target: d.Target, Quality: d.Quality, Performance: d.Performance };
+    characterize(d, warn);
+    if (!d.Reasons.length) d.Reasons.push('Sufficient motion. No timing warnings.');
+    if (d.Confidence !== 'High' && d.Status === 'Verified') d.Status = 'Reference';
     score(d);
     d.Original = { Target: d.Target, Quality: d.Quality, Performance: d.Performance };
     return d;
   }
+  // Event order is per device. The timestamp stays shared inside a batch.
+  function classify(id, dx, dy, a) {
+    if (!id) return 'unknown';
+    if (+a[10] & 1) return 'special';
+    if (dx || dy) return 'motion';
+    if (![10, 11, 12].every((i) => /^\d+$/.test(a[i]) && +a[i] <= 0xffffffff)) return 'unknown';
+    const flags = +a[11] & 65535,
+      wheel = flags & 0xc00,
+      button = flags & 0x3ff;
+    if (+a[10] & ~8 || flags & ~0xfff) return 'special';
+    if (button || wheel) return button && wheel ? 'combined' : wheel ? 'wheel' : 'button';
+    return +a[11] || +a[12] ? 'special' : 'zero';
+  }
+  function independent(a, b) {
+    return a && b && a.direct && b.direct && a.batch !== b.batch && b.t > a.t;
+  }
+  function characterize(d, warn) {
+    const E = d.events,
+      step = d.MainMS * 1e6,
+      m = d.main;
+    const W = Array.from({ length: Math.ceil(d.duration / 2e8) }, (_, i) => ({
+      start: i * 200,
+      ms: Math.min(200, d.duration / 1e6 - i * 200),
+      motion: 0,
+      zero: 0,
+      counts: 0,
+      quarters: 0,
+      retained: 0,
+      level: 'Insufficient',
+    }));
+    const bins = m.Rates.slice(),
+      intervals = [],
+      matches = [0, 0, 0, 0],
+      pairs = [0, 0, 0, 0],
+      lags = [1, 2, 4, 8];
+    let retainedZero = 0,
+      retainedMotion = 0,
+      chain = 0,
+      longest = 0,
+      span = 0,
+      open = null,
+      repeat = null;
+    const stream = (e) => e.kind === 'motion' || e.kind === 'zero';
+    const equal = (a, b) => a.dx === b.dx && a.dy === b.dy;
+    let opportunities = 0;
+    for (let i = 0; i < E.length; i++) {
+      const e = E[i],
+        p = E[i - 1],
+        w = W[Math.floor(e.t / 2e8)],
+        k = Math.floor(e.t / step);
+      const keep = k < bins.length && !m.Omit[k];
+      if (e.kind === 'zero') {
+        if (keep) {
+          retainedZero++;
+          bins[k] += 1000 / m.MS;
+        }
+        w.zero++;
+        if (!open) {
+          open = { first: i, last: i, count: 0, ns: e.direct ? 0 : null };
+          d.runs.push(open);
+        }
+        open.last = i;
+        open.count++;
+        if (open.count > 1) open.ns = open.ns != null && independent(p, e) ? e.t - E[open.first].t : null;
+      } else open = null;
+      if (e.kind === 'motion') {
+        if (keep) retainedMotion++;
+        w.motion++;
+        w.counts += Math.hypot(e.dx, e.dy);
+        w.quarters |= 1 << Math.floor(e.t / 5e7) % 4;
+        span = p && e.t - p.t < 5e7 ? span + 1 : 1;
+        for (let j = 0; j < lags.length; j++)
+          if (span > lags[j]) {
+            pairs[j]++;
+            if (equal(e, E[i - lags[j]])) matches[j]++;
+          }
+        chain = span > 1 && equal(e, p) ? chain + 1 : 1;
+        if (chain === 2) {
+          repeat = { first: i - 1, last: i, count: 2 };
+          d.repeats.push(repeat);
+        }
+        if (chain > 2) {
+          repeat.last = i;
+          repeat.count++;
+        }
+        longest = Math.max(longest, chain);
+      } else chain = span = 0;
+      if (p && stream(p) && stream(e)) {
+        opportunities++;
+        if (independent(p, e)) intervals.push(e.t - p.t);
+      }
+    }
+    for (let i = 0; i < m.Omit.length; i++) if (!m.Omit[i]) W[Math.floor((i * m.MS) / 200)].retained += m.MS;
+    const seconds = (m.Kept * m.MS) / 1000;
+    d.Observed = seconds ? (retainedMotion + retainedZero) / seconds : null;
+    d.Effective = seconds ? retainedMotion / seconds : null;
+    const median = quant(sorted(bins.filter((_, i) => !m.Omit[i])), 0.5);
+    const estimated = standard.reduce((a, b) =>
+      Math.abs(Math.log(b / Math.max(1, median))) < Math.abs(Math.log(a / Math.max(1, median))) ? b : a,
+    );
+    d.Estimate = Math.max(d.Estimate, estimated);
+    const full = d.Motion + d.Zero,
+      sustained = retainedMotion + retainedZero;
+    const distribution = [0, 0, 0, 0, 0];
+    let maxRun = null;
+    for (const run of d.runs) {
+      const n = run.count;
+      distribution[n === 1 ? 0 : n < 4 ? 1 : n < 8 ? 2 : n < 16 ? 3 : 4]++;
+      if (!maxRun || maxRun.count < n) maxRun = run;
+    }
+    const ratio = (a, b) => (b ? a / b : null);
+    intervals.sort((a, b) => a - b);
+    const I = (d.integrity = {
+      protocol,
+      types: d.types,
+      full,
+      fullZeroRate: d.missingZero ? null : ratio(d.Zero, full),
+      sustained,
+      sustainedZero: retainedZero,
+      sustainedZeroRate: d.missingZero ? null : ratio(retainedZero, sustained),
+      coverage: ratio(seconds * 1e9, d.duration),
+      reportCoverage: ratio(sustained, full),
+      isolated: distribution[0],
+      streaks: d.runs.length - distribution[0],
+      distribution,
+      longest: maxRun?.count || 0,
+      longestSpanNS: maxRun?.ns ?? null,
+      repeats: {
+        longest,
+        lags: lags.map((lag, j) => ({
+          lag,
+          pairs: pairs[j],
+          matches: matches[j],
+          rate: ratio(matches[j], pairs[j]),
+        })),
+      },
+      intervals: {
+        opportunities,
+        count: intervals.length,
+        coverage: ratio(intervals.length, opportunities),
+        quantilesNS: [0.5, 0.95, 0.99, 0.999, 1].map((x) => (intervals.length ? quant(intervals, x) : null)),
+      },
+    });
+    d.timed = intervals;
+    if (intervals.length < Math.max(2, opportunities * 0.05))
+      warn(
+        'Too few independently timed intervals. Shared timestamps and batches cannot resolve individual spacing.',
+        true,
+      );
+    const levels = ['Still', 'Low', 'Medium', 'High', 'Insufficient'];
+    I.layers = levels.map((level) => ({ level, ms: 0, motion: 0, zero: 0, counts: 0, retained: 0 }));
+    let supported = 0;
+    for (const w of W) {
+      w.density = (w.counts * 1000) / w.ms;
+      if (w.ms === 200) {
+        if (!w.motion) w.level = 'Still';
+        else if ([7, 11, 13, 14, 15].includes(w.quarters) && w.motion >= 8) {
+          w.level =
+            w.density < Math.max(100, median * 0.25) ? 'Low' : w.density < median * 2 ? 'Medium' : 'High';
+          if (w.level !== 'Low') supported += w.retained;
+        }
+      }
+      const layer = I.layers[levels.indexOf(w.level)];
+      for (const key of ['ms', 'counts', 'motion', 'zero', 'retained']) layer[key] += w[key];
+    }
+    d.windows = W;
+    I.support = ratio(supported, d.duration / 1e6);
+    I.countsPerSecond = ratio(
+      W.reduce((a, b) => a + b.counts, 0),
+      d.duration / 1e9,
+    );
+    I.uncertainZeros = d.Zero - retainedZero;
+    if (I.uncertainZeros)
+      warn(
+        'Zero reports outside retained windows. A pause or a long zero sequence is possible. Full-run cap applied.',
+        true,
+      );
+    if (I.support < 0.6)
+      warn('Low count density or sparse motion. Use larger circles for a reliable grade.', true);
+    if (d.missingZero)
+      warn('Legacy input lacks complete button fields. Zero rate and Integrity score unavailable.', true);
+    if (d.types.unknown || d.types.special)
+      warn('Special or unknown reports are excluded from motion metrics.', true);
+    if (!d.Motion) warn('No relative movement. A score needs sustained motion.', true);
+  }
+  // Use observed attainment but lock the other five components to the
+  // nonzero trace. Padding cannot repair a dip or increase any weighted term
+  // after multiplication: share * min(1,O/T) = min(share,E/T).
+  function score(d, target = 0) {
+    baseline(d, target);
+    const I = d.integrity,
+      effectiveCap = d.unrounded,
+      share = 1 - (I.sustainedZeroRate || 0);
+    d.Achievement = (d.Observed || 0) / d.Target;
+    d.terms[0][2] = Math.min(1, d.Achievement);
+    const base = d.terms.reduce((s, [, w, f]) => s + w * f, 0);
+    const cap = 100 * (1 - (I.fullZeroRate || 0));
+    const q = Math.min(effectiveCap, base * share, cap);
+    d.unrounded = d.Quality == null ? null : q;
+    I.formula = {
+      version: 'Integrity 1.4',
+      base,
+      share,
+      effectiveCap,
+      fullCap: cap,
+      quality: d.Quality == null ? null : q,
+    };
+    if (d.Quality != null) {
+      d.Quality = +q.toFixed(2);
+      d.Performance = Math.round(10 * Math.min(1, (d.Hz / 8000) ** 0.25) * q);
+    }
+    if (d.missingZero) {
+      d.Quality = d.Performance = d.Observed = null;
+      d.Status = 'Insufficient Data';
+      I.formula.quality = null;
+    }
+    d.Grade = d.Confidence === 'Low' || d.Quality == null ? '' : grade(d.Quality);
+    const hist = I.intervals;
+    hist.edges = [0.5, 1.5, 2.5, 3.5, 4.5, 8.5];
+    hist.bins = Array(hist.edges.length + 1).fill(0);
+    hist.long = 0;
+    for (const ns of d.timed) {
+      const x = (ns * d.Target) / 1e9;
+      let j = 0;
+      while (x >= hist.edges[j]) j++;
+      hist.bins[j]++;
+      if (x >= 1.5) hist.long++;
+    }
+    return d;
+  }
+
   const columns =
     'seq,device,observed_ns,batch,batch_size,dx,dy,x,y,distance_counts,mouse_flags,buttons,raw_buttons,input,quality,interval_ns,phase,source';
   function parse(csv, s) {
     if (
-      !['MB-MOTION-v1', 'MB-MOTION-v2', protocol].includes(s.Protocol) ||
+      !['MB-MOTION-v1', 'MB-MOTION-v2', 'MB-MOTION-v3', protocol].includes(s.Protocol) ||
       !Number.isSafeInteger(s.ElapsedNS) ||
       s.ElapsedNS < 0 ||
       s.ElapsedNS > 20e9
@@ -226,6 +473,11 @@ const motionV3 = (() => {
           ElapsedNS: s.ElapsedNS,
           Rows: s.Rows,
           ReadErrors: s.ReadErrors || 0,
+          events: [],
+          zeros: [],
+          runs: [],
+          repeats: [],
+          types: { motion: 0, zero: 0, button: 0, wheel: 0, combined: 0, special: 0, unknown: 0 },
           points: [],
           Zero: 0,
           Grouped: 0,
@@ -240,21 +492,36 @@ const motionV3 = (() => {
       }
       return devices.get(id);
     }
+    if (s.Device && (!Number.isInteger(s.Device) || s.Device < 1 || s.Device > 999999))
+      throw Error('Invalid primary');
     if (s.Device) device(s.Device);
     let seq = 0,
       time = 0,
       total = 0,
       excluded = 0;
     const rows = csv.split(/\r?\n/);
-    if (rows[0] !== columns) throw Error('Unsupported CSV layout');
+    const keys = rows[0].split(','),
+      expected = columns.split(',');
+    // Older recordings may omit optional diagnostics. Never infer a zero
+    // from a row that lacks button or wheel fields.
+    const order = expected.map((k) => keys.indexOf(k));
+    if (
+      keys.some((k) => !expected.includes(k)) ||
+      new Set(keys).size !== keys.length ||
+      [0, 1, 2, 5, 6, 7, 8, 10].some((i) => order[i] < 0)
+    )
+      throw Error('Unsupported CSV layout');
+    const layout = rows[0] === columns;
     for (let i = 1; i < rows.length; i++) {
       if (!rows[i]) continue;
-      const a = rows[i].split(','),
+      const fields = rows[i].split(',');
+      if (fields.length !== keys.length) throw Error('Incomplete row');
+      const a = layout ? fields : order.map((k) => fields[k] ?? ''),
         t = +a[2],
         dx = +a[5],
         dy = +a[6];
       if (
-        a.length !== 18 ||
+        [2, 5, 6, 7, 8, 10].some((k) => a[k] === '') ||
         +a[0] !== ++seq ||
         !/^D\d{1,6}$/.test(a[1]) ||
         !Number.isSafeInteger(t) ||
@@ -267,30 +534,33 @@ const motionV3 = (() => {
       const id = +a[1].slice(1),
         d = device(id);
       if (t < 1e9) continue;
-      const prev = d.prev;
-      d.prev = null;
+      const kind = classify(id, dx, dy, a);
+      if (id && kind === 'unknown') d.missingZero = true;
+      const direct = a[17] === 'direct' && +a[4] === 1 && a[3] !== '';
+      const index = d.events.length;
+      const ev = { t: t - 1e9, seq, kind, dx, dy, batch: +a[3], direct };
+      const prior = d.events.at(-1);
+      if (prior?.t === ev.t || prior?.batch === ev.batch) {
+        prior.direct = ev.direct = false;
+      }
+      d.events.push(ev);
+      d.types[kind]++;
+      if (kind === 'zero') d.zeros.push(index);
+
       if (!id || +a[10] & 1) {
         excluded++;
         continue;
       }
       if (!dx && !dy) {
-        d.Zero++;
+        if (kind === 'zero') d.Zero++;
         continue;
       }
       const queued = a[17] === 'buffer',
         group = +a[4] > 1;
       if (group) d.Grouped++;
       if (queued) d.Buffered++;
-      let interval = 0;
-      if (!queued && !group) {
-        if (prev && prev.batch !== a[3] && prev.t < t) {
-          interval = t - prev.t;
-          d.Intervals++;
-        }
-        d.prev = { t, batch: a[3] };
-      }
       const p = d.points.at(-1);
-      d.points.push([t - 1e9, +a[7], +a[8], dx, dy, interval, p && t - 1e9 - p[0] >= 5e7 ? 1 : 0]);
+      d.points.push([t - 1e9, +a[7], +a[8], dx, dy, 0, p && t - 1e9 - p[0] >= 5e7 ? 1 : 0]);
       total++;
     }
     if (seq !== s.Rows) throw Error('Incomplete recording');
@@ -299,4 +569,4 @@ const motionV3 = (() => {
   }
   return { parse, grade, score, protocol, standard, mean, quant, sorted, columns };
 })();
-if (typeof module !== 'undefined') module.exports = motionV3;
+if (typeof module !== 'undefined') module.exports = motionV4;

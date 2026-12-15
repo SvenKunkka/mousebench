@@ -224,7 +224,7 @@ async function encodeMotion(thumb, format) {
   let encoder, description, fail, writer;
   try {
     if (gif) {
-      writer = gifWriter(480, 640);
+      writer = isWide() ? gifWriter(640, 480) : gifWriter(480, 640);
       cv.getContext('2d', { willReadFrequently: true });
     } else {
       encoder = new VideoEncoder({
@@ -236,6 +236,7 @@ async function encodeMotion(thumb, format) {
         },
         error: (e) => (fail = e),
       });
+      Object.assign(avc, isWide() ? { width: 960, height: 720 } : { width: 720, height: 960 });
       encoder.configure(avc);
     }
     for (let i = 0; i < n; i++) {

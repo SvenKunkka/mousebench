@@ -34,6 +34,9 @@ var qualityJS string
 //go:embed export-names.js
 var exportNamesJS string
 
+//go:embed integrity.js
+var integrityJS string
+
 //go:embed fleet.js
 var fleetJS string
 
@@ -47,6 +50,32 @@ type result struct {
 type reportData struct {
 	Summary result
 	Export  []byte
+}
+
+// Keep raw event labels consistent with the offline reader, which also
+// classifies older captures from their original numeric fields.
+func inputKind(e *event) string {
+	flags := uint16(e.Buttons)
+	switch {
+	case e.Device == 0:
+		return "unknown"
+	case e.Flags&1 != 0:
+		return "absolute"
+	case e.moving():
+		return "motion"
+	case e.Flags&^8 != 0 || flags&^0xfff != 0:
+		return "special"
+	case flags&0xc00 != 0 && flags&0x3ff != 0:
+		return "combined"
+	case flags&0xc00 != 0:
+		return "wheel"
+	case flags&0x3ff != 0:
+		return "button"
+	case e.Buttons != 0 || e.RawButtons != 0:
+		return "special"
+	default:
+		return "zero"
+	}
 }
 
 func process(s *session) (reportData, error) {
@@ -63,6 +92,15 @@ func process(s *session) (reportData, error) {
 		return d, err
 	}
 	out := csv.NewWriter(f)
+	// Exclude both endpoints of a tied timestamp from interval measurements.
+	tied := make([]bool, len(s.events))
+	seen := map[int]int{}
+	for i, e := range s.events {
+		if j, ok := seen[e.Device]; ok && s.events[j].At == e.At {
+			tied[i], tied[j] = true, true
+		}
+		seen[e.Device] = i
+	}
 	previous := map[int]*event{}
 	moves := map[int]*event{}
 	out.UseCRLF = true
@@ -73,7 +111,7 @@ func process(s *session) (reportData, error) {
 	for i := range s.events {
 		e := &s.events[i]
 		prev, lastMove := previous[e.Device], moves[e.Device]
-		phase, source, kind, quality, delta := "measure", "direct", "motion", "", ""
+		phase, source, quality, delta := "measure", "direct", "", ""
 		flag := func(v string) {
 			if quality != "" {
 				quality += "|"
@@ -95,14 +133,7 @@ func process(s *session) (reportData, error) {
 		} else if e.Device != s.id {
 			flag("other_device")
 		}
-		if e.Flags&1 != 0 {
-			kind = "absolute"
-		} else if !e.moving() {
-			kind = "zero"
-			if e.Buttons != 0 {
-				kind = "button_or_wheel"
-			}
-		}
+		kind := inputKind(e)
 		if e.usable(e.Device) && phase == "measure" {
 			if lastMove != nil && e.At-lastMove.At >= 50*time.Millisecond {
 				if e.At-lastMove.At >= longGap {
@@ -115,7 +146,7 @@ func process(s *session) (reportData, error) {
 					}
 				}
 			}
-			if prev != nil && prev.At >= warmup && prev.usable(e.Device) && prev.Batch != e.Batch && prev.Size == 1 && e.Size == 1 && !prev.Buffered && !e.Buffered && e.At > prev.At {
+			if !tied[i] && prev != nil && prev.At >= warmup && prev.usable(e.Device) && prev.Batch != e.Batch && prev.Size == 1 && e.Size == 1 && !prev.Buffered && !e.Buffered && e.At > prev.At {
 				interval := int64(e.At - prev.At)
 				delta = integer(interval)
 			}
@@ -123,7 +154,11 @@ func process(s *session) (reportData, error) {
 		} else {
 			flag("excluded")
 		}
-		previous[e.Device] = e
+		if tied[i] {
+			previous[e.Device] = nil
+		} else {
+			previous[e.Device] = e
+		}
 		out.Write([]string{num(i + 1), "D" + num(e.Device), integer(int64(e.At)), num(e.Batch), num(e.Size), num(int(e.DX)), num(int(e.DY)), integer(e.X), integer(e.Y), strconv.FormatFloat(e.Distance, 'f', -1, 64), num(int(e.Flags)), num(int(e.Buttons)), num(int(e.RawButtons)), kind, quality, delta, phase, source})
 	}
 	out.Flush()
@@ -153,7 +188,7 @@ func reportHTML(d ...reportData) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	page := strings.NewReplacer("__MOTION_EXPORT_NAMES__", exportNamesJS, "__MOTION_FLEET__", fleetJS, "__MOTION_QUALITY__", qualityJS, "__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
+	page := strings.NewReplacer("__MOTION_INTEGRITY__", integrityJS, "__MOTION_EXPORT_NAMES__", exportNamesJS, "__MOTION_FLEET__", fleetJS, "__MOTION_QUALITY__", qualityJS, "__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
 	return strings.Replace(page, "__MOUSEBENCH_JSON__", string(j), 1), nil
 }
 func saveReport(dir string, runs ...*session) (string, error) {
@@ -172,7 +207,7 @@ func saveReport(dir string, runs ...*session) (string, error) {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.3-%s-%s.html", strings.ReplaceAll(runs[0].mode, " ", "-"), time.Now().Format("20060102-150405.000000000")))
+	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.4-%s-%s.html", strings.ReplaceAll(runs[0].mode, " ", "-"), time.Now().Format("20060102-150405.000000000")))
 	f, err := os.CreateTemp(dir, ".mousebench-*")
 	if err != nil {
 		return "", err

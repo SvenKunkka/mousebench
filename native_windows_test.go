@@ -20,3 +20,13 @@ func TestWindowsMouseABI(t *testing.T) {
 		t.Fatal("input decode")
 	}
 }
+
+func TestCaptureClock(t *testing.T) {
+	s := newSession(time.Now())
+	resetClock()
+	first := captureTime(s)
+	time.Sleep(3 * time.Millisecond)
+	if counterHz <= 0 || first < 0 || captureTime(s) <= first {
+		t.Fatal("native high resolution timer failed")
+	}
+}

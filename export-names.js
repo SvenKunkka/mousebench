@@ -44,12 +44,12 @@ const exportNames = (() => {
           .map(({ labels, rate, id }) =>
             [...labels.map((s) => clip(s, budget)), rate, id].filter(Boolean).join('-'),
           );
-        const result = 'MouseBench-v3-' + names.join(join) + rest + tail;
+        const result = 'MouseBench-v4-' + names.join(join) + rest + tail;
         if (size(result) <= limit) return result;
       }
     }
     // Defensive fallback for future unusually long chart names.
-    return 'MouseBench-v3-' + clip(clean(kind), 80) + '.' + ext.toLowerCase();
+    return 'MouseBench-v4-' + clip(clean(kind), 80) + '.' + ext.toLowerCase();
   }
   function counter() {
     const used = new Set();

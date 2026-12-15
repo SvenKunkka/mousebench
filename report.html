@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>MouseBench Motion 1.3 for Windows · Report</title>
+<title>MouseBench Motion 1.4 for Windows · Report</title>
 <style>*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Inter","Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 .A{--bg:#060607;--fg:#f9f9f9;--muted:#b2b2b8;--grid:#29292e;--a:#fafafa;--b:#b7bbc6;--hot:#fff;--faint:#777985;--plate:#111114;--radius:30px;--focus:#b9d6ff;color-scheme:dark}
 .B{--bg:#101418;--fg:#f8f9f9;--muted:#b2bec8;--grid:#323e45;--a:#d2fe31;--b:#58d7eb;--hot:#ff9266;--faint:#718692;--plate:#181e23;--radius:3px;--focus:#ffe15b;color-scheme:dark}
@@ -349,10 +349,37 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 #switcher,#timeline{padding:10px 0}
 .actions{flex-wrap:wrap}
 }
+#integrity{border-top:1px solid var(--grid);padding:24px 0}
+#integrity h3{font-size:18px;margin:0}
+#integrity p,#eventInfo{margin:8px 0;display:block;overflow-wrap:anywhere}
+#integrity .heading{flex-wrap:wrap}
+#integrity canvas{position:static;width:100%;display:block}
+#integrity .composition{display:grid;grid-template-columns:200px minmax(320px,1fr) 1.25fr;gap:24px;align-items:center;margin:12px 0}
+#categories{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#categories button{display:flex;align-items:center;gap:6px;padding:6px 9px;font-size:13px}
+#categories button[aria-pressed=true]{border-color:var(--fg)}
+#categories b{margin-left:auto}#categories i{border-radius:50%;width:9px;height:9px}
+#integrity #ring{width:192px;height:192px;cursor:pointer;justify-self:center}
+#zeroBoth{display:block;font-weight:650;letter-spacing:-.03em;font-size:clamp(18px,1.6vw,26px)}
+#explorer{background:var(--bg);padding:16px 0;border-block:1px solid var(--grid)}
+#explorer:fullscreen,#explorer.expanded{padding:24px;overflow:auto}
+#explorer.expanded{position:fixed;inset:0;z-index:1000}
+#zeroPlot{cursor:crosshair;touch-action:none}
+#integrity .layers{overflow:auto}
+#integrity table{min-width:540px}
+#eventInfo{font-variant-numeric:tabular-nums;font-weight:600}
+body .stats i{font-size:12px;font-weight:400;display:inline}body .stats strong{font-size:clamp(17px,1.65vw,29px)}
+@media(max-width:620px){body .stats i{display:block}body .stats strong{font-size:clamp(15px,4.5vw,22px)}}
+@media(min-width:791px){body .stats>div{container-type:inline-size}body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16px,15cqw,30px);white-space:nowrap}body.B .stats strong{font-size:min(14cqw,28px)}body.B .stats i{font-size:10px}}
+#performance{font-size:14px;font-weight:500}
+#bench{white-space:pre-line}
+#choices.wide canvas{aspect-ratio:4/3}
+@media(max-width:960px){#integrity .composition{grid-template-columns:170px 1fr;gap:12px}#summaryZero{grid-column:1/-1}#integrity #ring{width:160px;height:160px}}
+@media(max-width:620px){#integrity .composition{grid-template-columns:1fr}#categories button{font-size:12px}#integrity button{padding:7px 9px;font-size:12px}#explorer:fullscreen,#explorer.expanded{padding:12px}body .stats #zeroRate,body .stats #zeroSustained{font-size:4.2vw}}
 </style></head><body class="A">
 <nav class="directions" aria-label="Report design"><button data-design="A"><b>A</b><span>Orbit</span></button><button data-design="B"><b>B</b><span>Circuit</span></button><button data-design="C"><b>C</b><span>Print</span></button></nav>
 <main>
-<header><div class="brand"><svg class="logo" width="44" height="36" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8"><ellipse cx="14" cy="18" rx="8" ry="16" transform="rotate(34 14 18)"/><ellipse cx="22" cy="18" rx="8" ry="16" transform="rotate(34 22 18)"/><ellipse cx="30" cy="18" rx="8" ry="16" transform="rotate(34 30 18)"/></svg><strong>MouseBench</strong><span>Motion 1.3</span></div>
+<header><div class="brand"><svg class="logo" width="44" height="36" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8"><ellipse cx="14" cy="18" rx="8" ry="16" transform="rotate(34 14 18)"/><ellipse cx="22" cy="18" rx="8" ry="16" transform="rotate(34 22 18)"/><ellipse cx="30" cy="18" rx="8" ry="16" transform="rotate(34 30 18)"/></svg><strong>MouseBench</strong><span>Motion 1.4</span></div>
 <nav class="actions"><button id="retry">Retest</button><button id="download">Export raw ZIP</button><button id="save" aria-haspopup="dialog" aria-controls="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Save share card</button></nav></header>
 <noscript>Open this report in a current version of Edge or Chrome with JavaScript enabled.</noscript>
 <p id="action" role="status" hidden></p>
@@ -376,10 +403,13 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 <p id="performance"></p><p id="warning" hidden></p><div class="stripe" aria-hidden="true"></div>
 </section>
 <div class="stats">
-<div><span>Measured</span><strong><b id="hz">—</b><i> Hz</i></strong></div>
-<div><span id="targetLabel">Target</span><strong id="targetHz"></strong></div><div><span>Attainment</span><strong id="attain"></strong></div><div><span>Stability</span><strong id="stable">—</strong></div>
+<div><span>Effective</span><strong><b id="hz">—</b><i> Hz</i></strong></div>
+<div><span id="targetLabel">Target</span><strong><b id="targetHz"></b><i> Hz</i></strong></div><div><span>Observed</span><strong><b id="observed"></b><i> Hz</i></strong></div>
+<div><span>Zero · full</span><strong id="zeroRate"></strong></div>
+<div><span>Zero reports</span><strong id="zeroTotal"></strong></div><div><span>Longest run</span><strong id="longRun"></strong></div>
+<div><span>Attainment</span><strong id="attain"></strong></div><div><span>Stability</span><strong id="stable">—</strong></div>
 <div><span>P5 rate</span><strong><b id="p5">—</b><i> Hz</i></strong></div>
-<div><span>Full mean</span><strong><b id="full">—</b><i> Hz</i></strong></div>
+<div><span>Full mean</span><strong><b id="full">—</b><i> Hz</i></strong></div><div><span>Zero · sustained</span><strong id="zeroSustained"></strong></div><div><span>1.3 quality</span><strong id="oldScore"></strong></div>
 </div>
 <section class="path block"><div class="heading"><h2>Motion Signature</h2><small>Equal X / Y scale</small></div>
 <div class="chart"><canvas id="path" aria-label="Equal-scale trajectory in device counts" tabindex="0"></canvas></div>
@@ -399,6 +429,30 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 <input type="range" id="seek" aria-label="Replay time" min="0" max="1" step="any" value="0">
 <output id="clock"></output><select id="speed" aria-label="Replay speed"><option>0.1×</option><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select>
 <span id="live"></span>
+</section>
+<section id="integrity">
+<div class="heading"><h2>Report integrity</h2><small id="integrityVersion"></small></div>
+<div class="composition">
+<canvas id="ring" aria-label="Report composition. Choose a category below for exact counts."></canvas>
+<div id="categories"></div>
+<div id="summaryZero"><h3>Zero-motion Report Rate</h3><strong id="zeroBoth"></strong><p id="streak"></p><p id="support"></p></div>
+</div>
+<p>Movement takes priority. The ring includes every post-warm-up report. Zero rates count only pure zeros and nonzero motion. Observed includes both. Effective counts motion only.</p>
+<div id="explorer">
+<div class="heading"><h3>Zero-motion timeline</h3><div class="rail">
+<button id="zPrev">Previous zero</button><button id="zNext">Next zero</button>
+<button data-span="1">1 s</button><button data-span="0.1">100 ms</button><button data-span="0.01">10 ms</button><button data-span="0">Reset</button>
+<button id="zFull">Fullscreen</button><button id="zPNG">HD PNG</button></div></div>
+<div style="position:relative"><canvas id="zeroPlot" aria-label="Zero markers, effective rate and stepped X and Y deltas. Drag to select."></canvas><i id="zHead" hidden style="position:absolute;top:30px;bottom:30px;width:1px;background:var(--fg);pointer-events:none"></i></div>
+<output id="eventInfo" aria-live="polite"></output><p id="overlap"></p>
+<small>Tap a marker or drag a time range. All charts follow the selection. Shaded bands mark possible pauses. Batched reports share a time. Compare simultaneous devices within one capture.</small>
+</div>
+<details open><summary>Motion conditions and repeat patterns</summary>
+<div class="layers"><table><thead><tr><th>Motion</th><th>Time</th><th>Counts/s</th><th>Zero / stream</th><th>Rate</th><th>Kept</th></tr></thead><tbody id="layers"></tbody></table></div>
+<p id="repeat"></p><p>Steps show raw deltas without smoothing. Repeats and lag matches may reflect ordinary quantization or steady movement. They cannot establish fabrication. Distance is in device counts and depends on CPI.</p></details>
+<details open><summary>Interval multiples</summary>
+<canvas id="hist" aria-label="Observed interval divided by target period"></canvas><p id="quantiles"></p>
+<p>Only adjacent, independently timestamped motion or zero reports qualify. Long intervals start at 1.5 target periods. Host scheduling and hand motion affect these observations. They cannot establish wireless packet loss.</p></details>
 </section>
 <section id="lab">
 <div class="heading"><h2>Motion analysis</h2><div class="tabs" role="group" aria-label="Motion analysis view"><button data-art="speed">Speed Map</button><button data-art="density">Motion Density</button><button data-art="radar">Direction Radar</button><button data-art="helix">3D Motion Helix</button></div></div>
@@ -427,13 +481,13 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 <div class="heading"><h2>Device comparison</h2><select id="sort" aria-label="Rank verified devices by"><option>Quality</option><option>Hz</option><option>Stability</option><option>P5</option><option>Performance</option></select></div>
 <div class="picker"><button id="choose">Import ZIP or report</button><span id="chosen">No report selected</span><button id="clear">Clear history</button></div>
 <input type="file" id="other" accept=".html,.zip" hidden multiple aria-label="Choose local recordings">
-<p id="comparison" role="status">v1 and v2 raw recordings are recalculated under v3. Original scores stay separate. Nothing is uploaded.</p>
+<p id="comparison" role="status">v1–v3 raw recordings are recalculated under v4. Original scores stay separate. Nothing is uploaded.</p>
 <div id="cards"></div>
 <div class="rail"><select id="overlay" aria-label="Compare metric"><option>Quality scores</option><option>Polling rate</option><option>Trajectory</option><option>XY movement</option><option>Interval distribution</option><option>Quality radar</option></select>
 <select id="units" aria-label="Path units"><option>Raw counts</option><option>Normalized</option><option>Estimated mm</option></select>
 <button id="oPNG">HD PNG</button></div>
 <canvas id="overlayPlot" aria-label="Device comparison chart"></canvas><small id="overlayNote"></small></section>
-<details id="deduct" open><summary>Score breakdown &amp; short dips</summary><p id="diag"></p><p id="weak"></p><div id="losses"></div><div id="dips"></div></details>
+<details id="deduct" open><summary>Score breakdown &amp; short dips</summary><p id="formula"></p><p id="diag"></p><p id="weak"></p><div id="losses"></div><div id="dips"></div></details>
 <details id="detail"><summary>Capture details and window statistics</summary>
 <p id="counts"></p><p id="quality"></p>
 <table><thead><tr><th>Bin<br>ms</th><th>Kept / all</th><th>Mean<br>Hz</th><th>Median<br>Hz</th><th>P5<br>Hz</th><th>MAD<br>Hz</th><th>Dip<br>ms</th></tr></thead><tbody id="scales"></tbody></table>
@@ -442,18 +496,18 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 <table><thead><tr><th>Intensity</th><th>200 ms bins</th><th>Mean counts/s</th><th>Mean Hz</th></tr></thead><tbody id="intensity"></tbody></table>
 <p>Retained 200 ms windows are grouped by distance traveled. The two cutoffs are the first and second terciles. Ties stay in the lower group.</p></details>
 <details><summary>How the score and confidence work</summary>
-<p>After a one-second warm-up, a gap of 300 ms or longer between nonzero movements counts as a long gap. This includes leading and trailing silence. Each timescale excludes complete windows that overlap the gap, even partially. The timeline stays intact. Shorter fluctuations remain in the analysis. The full mean includes all gaps.</p>
-<p>The primary window is 200 ms if the median of retained 200 ms windows is below 400 Hz. Otherwise it is 50 ms. Changing the chart scale leaves the score unchanged. Sustained Hz is the mean of retained primary windows. P5 is their fifth percentile. </p>
-<p>Polling Quality is an uncalibrated 100-point estimate. Target attainment uses the mean divided by the selected target, capped at one. Auto Detect picks the closest standard rate by log distance from the median. Shape components compare with the observed median so a steady target shortfall is charged only once.</p>
+<p>After a one-second warm-up, a gap of 300 ms or longer between nonzero movements counts as a long gap. This includes leading and trailing silence. Each timescale excludes complete windows that overlap the gap from sustained statistics. The full zero cap still applies. The timeline stays intact. Shorter fluctuations remain in the analysis. The full mean includes all gaps.</p>
+<p>The primary window is 200 ms if the median of retained 200 ms windows is below 400 Hz. Otherwise it is 50 ms. Changing the chart scale leaves the score unchanged. Effective Hz is the nonzero mean of retained primary windows. P5 is their fifth percentile. </p>
+<p>Polling Quality is an uncalibrated 100-point estimate. Target attainment uses the observed mean divided by the selected target, capped at one. Auto Detect picks the closest standard rate by log distance from the median. Shape components compare with the observed median so a steady target shortfall is charged only once.</p>
 <p>For each absolute deviation, subtract one report per window, divide by the median and clamp to 0–1. Stability and consistency subtract mean loss from one for primary and one-second bins respectively. Short runs without a complete second use retained 200 ms bins. P5 and the mean of the lowest 5% (rounded up) use downward loss only. Recovery deducts mean time beyond the first dip window divided by 500 ms, capped at one per dip. An unresolved dip adds one window. No dips means full recovery credit. A dip is more than one report below 90% of median.</p>
-<p>Multiply each component by its listed weight and add before rounding. Performance Score = 1000 × min(1, (measured Hz / 8000)^0.25) × unrounded quality / 100. Grades start at 99 S+, 97 S, 94 A+, 90 A, 85 B, 80 C and 70 D. Lower values need review. Low confidence has no grade. Only Verified devices are ranked.</p>
+<p>Integrity 1.4 uses the same retained windows for Observed (movement plus zeros) and Effective (movement only). Auto uses the observed median with the effective estimate as a floor. The 25-point term uses Observed. The other five terms use nonzero movement so extra zeros cannot repair dips. Multiply the weighted sum by Effective / Observed. Cap at the nonzero-only score for the same target and 100 × the full-run nonzero share. This keeps dense zeros across pauses in view. A suspected pause with zeros prevents ranking. Round only at the end. Performance Score = 1000 × min(1, (effective Hz / 8000)^0.25) × unrounded quality / 100. Grades start at 99 S+, 97 S, 94 A+, 90 A, 85 B, 80 C and 70 D. Lower values need review. Low confidence has no grade. Only Verified devices are ranked.</p>
 <p>Timing, movement, coverage, read errors and interruptions affect confidence independently. These results cannot establish packet loss, hardware latency or sensor accuracy.</p></details>
-<footer>MouseBench Motion 1.3 for Windows · MB-MOTION-v3 · Offline report. Use Edge or Chrome. This HTML and the raw ZIP include the full recording. Share the exported cards for a visual summary only.</footer>
+<footer>MouseBench Motion 1.4 for Windows · MB-MOTION-v4 · Offline report. Use Edge or Chrome. This HTML and the raw ZIP include the full recording. Share the exported cards for a visual summary only.</footer>
 </main>
 <div id="viewer" hidden>
 <section id="studio" role="dialog" aria-modal="true" aria-label="Chart focus">
 <div class="strip">
-<strong>MouseBench <span>Motion 1.3</span></strong>
+<strong>MouseBench <span>Motion 1.4</span></strong>
 <div class="cluster"><button id="previous" aria-label="Previous chart">‹</button>
 <select id="chartTitle" aria-label="Current chart"></select>
 <button id="next" aria-label="Next chart">›</button></div>
@@ -486,7 +540,7 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
  <p id="share-desc">Filenames include entered brand, model and connection even when card details are hidden.</p>
 <fieldset id="shareOptions" class="rail"><label>Layout <select id="layout"><option>Solo</option><option>VS</option><option>Multi-device</option><option>Same mouse / settings</option></select></label><select id="rival" aria-label="Compare with"></select>
 <label><input id="showPerf" type="checkbox"> Performance</label><label><input id="showMeta" type="checkbox"> Device details</label></fieldset>
-<div class="rail" id="settings"><label>Visual <select id="visual"><option value="signature">Motion Signature</option><option value="speed">Speed Map</option><option value="density">XY Density</option><option value="radar">Direction Radar</option><option value="helix">3D Motion Helix</option><option value="spectrum">Polling Spectrum</option></select></label>
+<div class="rail" id="settings"><label>Visual <select id="visual"><option value="signature">Motion Signature</option><option value="integrity">Integrity</option><option value="speed">Speed Map</option><option value="density">XY Density</option><option value="radar">Direction Radar</option><option value="helix">3D Motion Helix</option><option value="spectrum">Polling Spectrum</option></select></label>
 <label>Format <select id="format"><option>PNG</option><option>GIF</option><option>MP4</option></select></label></div>
 <p id="formats" role="status"></p><p id="compat"></p>
  <fieldset id="choices">
@@ -535,7 +589,7 @@ put('grade',r.Grade);
 put('performance',scored?'Performance Score   '+r.Performance+' / 1000':'Activity only');
 put('attain',scored?pct(r.Achievement):'—');
 put('targetLabel',r.Confirmed?'Confirmed target':'Estimated target');
-put('targetHz',scored?r.Target+' Hz':'—');
+put('targetHz',r.Confirmed||r.Observed?r.Target:'—');
 put('warning',r.Status+' · '+(r.Grade?'Uncalibrated':'No grade · Retest'));
 $('warning').hidden=false;
 put('confidence', r.Confidence + ' confidence');
@@ -579,7 +633,7 @@ for (const [list, long] of [
         b.toFixed(4) +
         ' s. ' +
         (long
-          ? 'Cause unknown. Overlapping windows are excluded from the score.'
+          ? 'Cause unknown. Excluded from sustained statistics. The full zero cap still applies.'
           : 'Included in the statistics.'),
     );
     $('breaks').append(p);
@@ -594,8 +648,8 @@ put(
     ' recorded ' +
     r.Motion +
     ' motion events and ' +
-    r.Zero +
-    ' stationary events. Other devices contributed ' +
+    (r.missingZero?'N/A':r.Zero) +
+    ' zero-motion reports. Other devices contributed ' +
     r.Other +
     ' events. Absolute or unidentified events totaled ' +
     r.Excluded +
@@ -629,7 +683,7 @@ for (const a of r.Scales) {
 }
 document.querySelector('.duration').textContent = duration.toFixed(2) + ' s';
 if (hasMetrics) {
-  put('hz', num(fmt(r.Hz)));
+  put('hz',r.Hz.toFixed(2));
   put('p5', num(fmt(r.P5)));
   put('stable', pct(r.Stability));
 }
@@ -737,6 +791,7 @@ function ratePlot(c, s, from, to, X, Y, top, bottom, theme, ink) {
 __MOTION_LAB__
 __MOTION_MEDIA__
 __MOTION_FOCUS__
+__MOTION_INTEGRITY__
 const ids = ['rate', 'path', 'delta', 'interval'],
   num = (x) => x.toLocaleString('en-US'),
   sec = (p) => p[0] / 1e9;
@@ -1146,7 +1201,7 @@ function inspect(p, id, px, py) {
     hz = scale.Omit[index] ? null : scale.Rates[index];
   cursor = t;
   cursorPoint = p;
-  if(id!=='replay'&&!running)drawLanes();
+  if(id!=='replay'&&!running){drawLanes();moveHead(t);}
   artMarker(p);
   for (const name of ids) {
     const { cv, X, Y, w, h, pos } = frames[name];
@@ -1272,7 +1327,7 @@ function render() {
   colors = palette(document.body);
   clearHover();
   const span = Math.min(Math.max(0.001, duration), Number($('zoom').value) || Math.max(0.001, duration));
-  lo = (Math.max(0, duration - span) * Number($('offset').value)) / 100;
+  lo = (Math.max(0, duration - span) * Number($('offset').value)) / 1000;
   hi = lo + span;
   $('offset').hidden = span >= duration;
   put('range', 'All charts · ' + lo.toFixed(5) + ' – ' + hi.toFixed(5) + ' s');
@@ -1289,6 +1344,7 @@ function render() {
   labRender();
   refreshViewer();
   refreshFleet();
+plotIntegrity();
 }
 function schedule() {
   cancelAnimationFrame(task);
@@ -1302,6 +1358,7 @@ rebuildSpeed();
 startLab();
 startViewer();
 initFleet();
+initIntegrity();
 switchTo(document.body.className);
 
 document.addEventListener('pointerdown', (ev) => {
@@ -1315,6 +1372,7 @@ function cardCanvas(thumb, time = duration, size = 1440, canvas = null) {
   const art = $('visual').value,
     caption = $('visual').selectedOptions[0].text;
   const title = (scored?'Polling Quality':'Activity only')+'   /   '+r.Status;
+  if(isWide() || art==='integrity' && $('layout').value==='Solo')return integrityCard(png,size,style,colors,time);
   png.width = size;
   png.height = (size * 4) / 3;
   const c = png.getContext('2d', { willReadFrequently: true });
@@ -1410,7 +1468,7 @@ function cardCanvas(thumb, time = duration, size = 1440, canvas = null) {
   if (C) {
     logo(a, 40, 34);
     label('MouseBench', 96, 64, 39, ink, 700, serif, -2, 'left', true);
-    label('Motion 1.3', 677, 60, 21, ink, 600, body, -0.5, 'right');
+    label('Motion 1.4', 677, 60, 21, ink, 600, body, -0.5, 'right');
     fill(40, 85, 640, 3, ink);
     fill(0, 105, 720, 606, a);
     label(title, 360, 159, 29, paper, 500, serif, -1, 'center', true);
@@ -1448,7 +1506,7 @@ function cardCanvas(thumb, time = duration, size = 1440, canvas = null) {
   } else {
     logo(ink, 40, 33);
     label('MouseBench', 93, 62, 31, ink, 700, headline, -1.35);
-    label('Motion 1.3', 678, 59, 21, m, 500, body, 0, 'right');
+    label('Motion 1.4', 678, 59, 21, m, 500, body, 0, 'right');
     fill(42, 94, 636, 1, colors.grid);
     label(title, 42, 158, 26, m, 500, headline, -0.5);
     label(score, 29, 389, 288, ink, 550, headline, -12, 'left', false, 472);
@@ -1460,7 +1518,7 @@ function cardCanvas(thumb, time = duration, size = 1440, canvas = null) {
     metrics(768);
     fill(42, 864, 636, 1, colors.grid);
   }
-  label('MB-MOTION-v3   /   '+r.Status+'   /   '+r.Confidence+' confidence',42,898,18,m,600,body,0,'left',false,630);
+  label('MB-MOTION-v4   /   '+r.Status+'   /   '+r.Confidence+' confidence',42,898,18,m,600,body,0,'left',false,630);
   label(cardInfo(r),42,932,18,ink,500,body,0,'left',false,635);
   return png;
 }
@@ -1531,10 +1589,10 @@ function updateDownload() {
   put(
     'formats',
     ext === 'PNG'
-      ? '1440 × 1920 · Still image'
+      ? (isWide()?'1920 × 1440':'1440 × 1920')+' · Still image'
       : ext === 'GIF'
-        ? '480 × 640 · 4-second loop'
-        : '720 × 960 · 4-second video',
+        ? (isWide()?'640 × 480':'480 × 640')+' · 4-second loop'
+        : (isWide()?'960 × 720':'720 × 960')+' · 4-second video',
   );
 }
 choices.onchange = updateDownload;
@@ -1561,6 +1619,8 @@ $('save').onclick = () => {
 $('visual').onchange = refreshCards;
 $('format').onchange = updateDownload;
 function refreshCards() {
+  choices.classList.toggle('wide',isWide());
+  updateDownload();
   $('failure').hidden = true;
   confirmSave.disabled = false;
   try {
@@ -1568,7 +1628,7 @@ function refreshCards() {
       const full = cardCanvas(thumb);
       rendered.set(thumb.className, full);
       thumb.width = Math.max(1, Math.round(thumb.clientWidth * devicePixelRatio));
-      thumb.height = Math.round((thumb.width * 4) / 3);
+      thumb.height = Math.round(thumb.width*full.height/full.width);
       const ctx = thumb.getContext('2d');
       // Reduce in stages to preserve the thin motion trace at phone widths.
       let source = full;

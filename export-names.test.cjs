@@ -15,14 +15,14 @@ test('single, focus override, fallback and original metadata', () => {
     before = JSON.stringify(d);
   assert.equal(
     filename([d], 'Round-Raw', 'ZIP'),
-    'MouseBench-v3-Example-M-7-2.4-GHz-2000Hz-D1-Q98.90-Round-Raw.zip',
+    'MouseBench-v4-Example-M-7-2.4-GHz-2000Hz-D1-Q98.90-Round-Raw.zip',
   );
   assert.match(filename([d], 'Chart', 'png', 'Alt 5'), /Example-Alt-5-2.4-GHz-2000Hz/);
   assert.match(filename([d], 'Chart', 'png', '   '), /Example-M-7/);
   assert.equal(JSON.stringify(d), before);
   assert.equal(
     filename([{ id: 'R2 / D4', meta: {}, Quality: null }], 'Timeline', 'PNG'),
-    'MouseBench-v3-R2-D4-activity-Timeline.png',
+    'MouseBench-v4-R2-D4-activity-Timeline.png',
   );
 });
 test('names include selected opponents, rate and lane even for identical hardware', () => {
@@ -31,7 +31,7 @@ test('names include selected opponents, rate and lane even for identical hardwar
   const name = filename([a, b], 'Cards-Settings-C-Print', 'MP4');
   assert.equal(
     name,
-    'MouseBench-v3-Example-M-7-2.4-GHz-2000Hz-D1-vs-Example-M-7-2.4-GHz-8000Hz-H1-D1-Cards-Settings-C-Print.mp4',
+    'MouseBench-v4-Example-M-7-2.4-GHz-2000Hz-D1-vs-Example-M-7-2.4-GHz-8000Hz-H1-D1-Cards-Settings-C-Print.mp4',
   );
   assert(!name.includes('private'));
   assert.notEqual(name, filename([b, a], 'Cards-Settings-C-Print', 'mp4'));
@@ -48,7 +48,7 @@ test('normalize Windows-unsafe labels, path traversal and directional controls',
     '\u202eexe.',
   ]) {
     const name = filename([device('D3', label)], 'Cards-Solo-A-Orbit', 'gif');
-    assert.match(name, /^MouseBench-v3-.*-D3-Q98\.90-Cards-Solo-A-Orbit\.gif$/);
+    assert.match(name, /^MouseBench-v4-.*-D3-Q98\.90-Cards-Solo-A-Orbit\.gif$/);
     assert.doesNotMatch(name, /[\p{Cc}\p{Cf}<>:"/\\|?*%#]|\.\./u);
   }
 });

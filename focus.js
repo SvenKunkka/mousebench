@@ -171,7 +171,7 @@ function refreshViewer() {
 }
 function metricPairs() {
   return [
-    ['Quality', $('score').textContent + ' · ' + r.Status + ' · ' + r.Confidence + ' · v3'],
+    ['Quality', $('score').textContent + ' · ' + r.Status + ' · ' + r.Confidence + ' · v4'],
     ['Sustained', $('hz').textContent + ' Hz'],
     ['Stability', $('stable').textContent],
     ['Samples', num(visible.length)],
@@ -534,7 +534,7 @@ function plotImage() {
     c.font = bold + ' ' + size + 'px "Segoe UI", Arial, sans-serif';
     c.fillText(s, x, y, max);
   }
-  label('MouseBench   /   Motion 1.3   /   ' + deviceName(r), pad, 53, 22, colors.muted, 600);
+  label('MouseBench   /   Motion 1.4   /   ' + deviceName(r), pad, 53, 22, colors.muted, 600);
   const model = $('model').value.trim();
   if (model) {
     c.textAlign = 'right';
