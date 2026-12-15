@@ -60,6 +60,13 @@ Import local ZIP or HTML recordings with embedded raw data. The report reads dat
 
 Save share card defaults to Solo, Orbit and Motion Signature. Pick one of six solo visuals, VS, Multi-device (up to eight entries) or Same mouse / settings. Select a single design or all three in one ZIP. PNG is 1440 × 1920. GIF and MP4 are four seconds at 480 × 640 and 720 × 960 respectively. MP4 requires H.264 encoding support. Cards always show protocol, confidence and result status. Device details and performance are optional. Inspect your card before sharing.
 
+Export filenames use the entered brand, model, connection and target Hz. A VS card names both mice. Charts, animations and ZIPs have distinct names. The Device details checkbox controls the picture only. Check filenames before sharing.
+
+- A single-device file can look like MouseBench-v3-Example-M7-USB-2000Hz-D1-Q98.90-Cards-Solo-signature-A-Orbit.png. Chart exports use the focus view's model if filled in. Blank labels are skipped. Device IDs and round or history numbers distinguish matching names.
+- Raw ZIPs identify the selected round's devices. The original data filenames inside stay fixed for reimport. Share bundles and each design inside use the selected devices and format. Timeline and comparison images name the lanes they show.
+- The target is the confirmed setting or the automatic estimate. Filename labels omit firmware, CPI and hardware IDs. Windows-unsafe characters are replaced. Long names are shortened and large groups can end in a remaining-device count. Repeated downloads in one open report get numeric suffixes. Your browser handles existing files on disk.
+- The change applies to reports created by this build. Older offline HTML files contain their original code. Import their raw data into a new report to use the new filenames.
+
 Export raw ZIP saves the selected round, including warm-up, incidental inputs, original raw.csv, per-device files, source.json, summary.json, analysis.json and metadata.csv. Repeat for other benchmark rounds or keep the original HTML containing all three. Files can include input patterns, button activity, VID/PID and manually entered information. Interface paths, serial numbers and system handles are not collected in the report. No recording or image is uploaded.
 
 These measurements describe Windows observations. Hand motion, device settings, drivers and scheduling affect the result. Synthetic tests exercise eight event streams at 8000 Hz. Physical four-mouse concurrency, actual device timing and hot-plug behavior need validation on real hardware. No result establishes sensor accuracy, hardware latency, packet loss or DPI.

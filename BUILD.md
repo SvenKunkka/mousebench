@@ -2,7 +2,7 @@
 
 For the ready-to-run version, [download the portable Windows x64 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/MouseBench-Motion-1.3-win-x64.exe). The tools below are only needed to build from source.
 
-Run `node --test quality.test.cjs` with Node 22 or newer to check the scoring logic. Node is only needed for this test.
+Run `node --test quality.test.cjs export-names.test.cjs` with Node 22 or newer to check scoring and export filenames. Node is only needed for these tests.
 
 Clone the default branch and run the build in the repository root. For the exact 1.3 release source, use the [windows-motion-v1.3 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.3).
 
@@ -35,7 +35,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet -buildvcs=false ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-1.3-win-x64.exe .
 ```
 
-The Go compiler embeds report.html, quality.js, fleet.js, visuals.js, focus.js and media.js, including the chart rendering, offline comparison and share card exporter. There is no web build step and no browser download at runtime.
+The Go compiler embeds report.html, quality.js, export-names.js, fleet.js, visuals.js, focus.js and media.js, including the chart rendering, offline comparison and share card exporter. There is no web build step and no browser download at runtime.
 
 ## Verify the build
 

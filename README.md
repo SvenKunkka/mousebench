@@ -54,6 +54,8 @@ Use the download icon for a high-resolution PNG of the current chart, including 
 
 Choose **Save share card** to preview three full-run designs. Combine six visuals with three designs. The picker always starts on Orbit with Motion Signature, independently of the report theme. Choose a 1440 × 1920 PNG, animated GIF or MP4 video, or select **All three designs** for one ZIP containing three files in the chosen format. MP4 requires browser H.264 encoding support. Choose Solo, VS, Multi-device or Same mouse / settings. Cards omit raw files. Personal device details are opt-in.
 
+Export filenames use the entered brand, model, connection and target Hz. A VS card names both mice. Charts, animations and ZIPs have distinct names. The Device details checkbox controls the picture only. Check filenames before sharing.
+
 Choose **Export raw ZIP** to save the selected round, including original data, per-device CSVs, scores and any metadata you enter. The app uploads nothing. Both the HTML and raw ZIP contain the recording. Share them privately.
 
 The uncalibrated reference score reflects movement observed by Windows. Hand speed, settings and system scheduling affect the result. It cannot establish hardware latency, packet loss, sensor accuracy or DPI.
@@ -113,6 +115,8 @@ MouseBench Motion 用于测试 **Windows 10/11 x64** 电脑上的鼠标回报率
 点击图表右上角的下载图标可将当前视图重绘为高清 PNG，包含选填的型号。支持 16:9（3840 × 2160）、9:16（2160 × 3840）、1:1（2160 × 2160）、3:4（2160 × 2880）。
 
 点击 **Save share card** 预览三款全程成绩卡。六种主图与三套模板可自由组合。导出窗口每次默认选择 Orbit 和 Motion Signature，独立于报告主题。可下载 1440 × 1920 PNG、GIF 动图或 MP4 视频，或选 **All three designs** 一次下载仅含三份所选格式文件的 ZIP。MP4 需要浏览器支持 H.264 编码。可选单人、双人、多设备和同鼠不同设置。分享卡不含原始文件，设备资料需主动勾选。
+
+导出文件名自动带上已填写的品牌、型号、连接方式和目标回报率。双鼠对比卡包含双方产品，单图、动画和压缩包各有用途标识。**Device details** 只控制卡面信息，分享前请检查文件名。
 
 点击 **Export raw ZIP** 可保存所选轮次的原始记录、分设备 CSV、评分和补录信息。程序不会上传数据。HTML 和原始数据 ZIP 都含采集记录，请仅通过私下渠道分享。
 

@@ -103,13 +103,30 @@ const deviceName = (d) =>
   'D' +
   d.Device;
 const qText = (d) => (d.Quality == null ? '—' : d.Quality.toFixed(2));
-const fileBase = () =>
-  'MouseBench-v3-' +
-  deviceName(r).replace(/ \/ /g, '-') +
-  '-' +
-  r.Target +
-  'Hz-' +
-  (r.Quality == null ? 'activity' : qText(r));
+const nextDownloadName = exportNames.counter();
+function exportFile(group, kind, ext, model) {
+  return exportNames.filename(
+    group.map((d) => ({
+      id: deviceName(d),
+      meta: d.meta,
+      Target: d.Target,
+      Quality: d.Quality,
+    })),
+    kind,
+    ext,
+    model,
+  );
+}
+function cardGroup() {
+  if ($('layout').selectedIndex === 0) return [r];
+  return $('layout').selectedIndex === 2 ? devices : [r, devices[+$('rival').value]];
+}
+function cardFile(design, ext, bundle = false) {
+  const layout = ['Solo', 'VS', 'Multi', 'Settings'][$('layout').selectedIndex];
+  const art = layout === 'Solo' ? '-' + $('visual').value : '';
+  const suffix = bundle ? 'All-' + ext : design;
+  return exportFile(cardGroup(), 'Cards-' + layout + art + '-' + suffix, bundle ? 'zip' : ext);
+}
 const comparable = (d) => d.Status === 'Verified';
 const cpi = (d) => (/^\d{1,6}$/.test(d.meta.cpi || '') ? Number(d.meta.cpi) : 0);
 function exportRaw() {
@@ -190,7 +207,7 @@ function exportRaw() {
   const grouped = new Map(list.map((d) => ['D' + d.Device, [v3.columns]]));
   for (const line of csv.split(/\r?\n/).slice(1)) if (line) grouped.get(line.split(',', 3)[1]).push(line);
   for (const [key, lines] of grouped) add(key + '/raw.csv', lines.join('\r\n') + '\r\n');
-  downloadBlob(imageZip(files), fileBase() + '-round-raw.zip');
+  downloadBlob(imageZip(files), exportFile(list, 'Round-Raw', 'zip'));
   statusLine(
     'Saved the selected round with all device files, edits and original raw data. Keep this ZIP private.',
   );
@@ -630,7 +647,11 @@ function hd(which) {
   const cv = document.createElement('canvas');
   if (which === 'timeline') drawLanes(cv, true);
   else drawOverlay(cv, true);
-  cv.toBlob((blob) => downloadBlob(blob, fileBase() + '-' + which + '.png'));
+  const metric = $('overlay').value;
+  const units = metric === 'Trajectory' ? '-' + $('units').value : '';
+  const kind = which === 'timeline' ? 'Timeline' : 'Compare-' + metric + units;
+  const name = exportFile(devices, kind, 'png');
+  cv.toBlob((blob) => downloadBlob(blob, name));
 }
 function drawOverlay(cv = $('overlayPlot'), hd = false) {
   if (!(cv instanceof HTMLCanvasElement)) cv = $('overlayPlot');
@@ -878,7 +899,7 @@ function cardInfo(d) {
 }
 function comparisonCard(c, theme, t, palette) {
   const accent = theme === 'A' ? palette.fg : palette.a;
-  const group = $('layout').selectedIndex === 2 ? devices : [r, devices[+$('rival').value]];
+  const group = cardGroup();
   const step = 750 / group.length;
   function print(text, x, y, size, color, max = 636) {
     c.fillStyle = color;

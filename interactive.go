@@ -31,6 +31,9 @@ const columns = "seq,device,observed_ns,batch,batch_size,dx,dy,x,y,distance_coun
 //go:embed quality.js
 var qualityJS string
 
+//go:embed export-names.js
+var exportNamesJS string
+
 //go:embed fleet.js
 var fleetJS string
 
@@ -150,7 +153,7 @@ func reportHTML(d ...reportData) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	page := strings.NewReplacer("__MOTION_FLEET__", fleetJS, "__MOTION_QUALITY__", qualityJS, "__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
+	page := strings.NewReplacer("__MOTION_EXPORT_NAMES__", exportNamesJS, "__MOTION_FLEET__", fleetJS, "__MOTION_QUALITY__", qualityJS, "__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
 	return strings.Replace(page, "__MOUSEBENCH_JSON__", string(j), 1), nil
 }
 func saveReport(dir string, runs ...*session) (string, error) {

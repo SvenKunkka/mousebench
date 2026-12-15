@@ -612,7 +612,9 @@ async function exportPlot() {
   button.disabled = true;
   put('imageState', 'Rendering…');
   try {
-    const name = fileBase() + '-' + designs[style] + '-' + active + '-' + $('ratio').value + '.png';
+    const view = active === 'delta' ? $('scope').value : active === 'interval' ? $('spec').value : '';
+    const kind = ['Chart', designs[style], active, view, $('ratio').value].filter(Boolean).join('-');
+    const name = exportFile([r], kind, 'png', $('model').value);
     const canvas = plotImage();
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error();

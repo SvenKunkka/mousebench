@@ -483,7 +483,7 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 </div>
 <dialog id="share" aria-labelledby="share-title" aria-describedby="share-desc">
  <h2 id="share-title">Save share card</h2>
- <p id="share-desc">Full run · Device IDs only unless details are enabled</p>
+ <p id="share-desc">Filenames include entered brand, model and connection even when card details are hidden.</p>
 <fieldset id="shareOptions" class="rail"><label>Layout <select id="layout"><option>Solo</option><option>VS</option><option>Multi-device</option><option>Same mouse / settings</option></select></label><select id="rival" aria-label="Compare with"></select>
 <label><input id="showPerf" type="checkbox"> Performance</label><label><input id="showMeta" type="checkbox"> Device details</label></fieldset>
 <div class="rail" id="settings"><label>Visual <select id="visual"><option value="signature">Motion Signature</option><option value="speed">Speed Map</option><option value="density">XY Density</option><option value="radar">Direction Radar</option><option value="helix">3D Motion Helix</option><option value="spectrum">Polling Spectrum</option></select></label>
@@ -504,6 +504,7 @@ body .stats strong,body.B .stats strong,body.C .stats strong{font-size:clamp(16p
 'use strict';
 __MOTION_QUALITY__
 const $ = id => document.getElementById(id);
+__MOTION_EXPORT_NAMES__
 __MOTION_FLEET__
 let r=devices.find(d=>d.primary)||devices[0],points=r.points;
 const fmt = Math.round,
@@ -1467,7 +1468,7 @@ function cardCanvas(thumb, time = duration, size = 1440, canvas = null) {
 function downloadBlob(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = name;
+  a.download = nextDownloadName(name);
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
@@ -1489,6 +1490,8 @@ function imageZip(images) {
     const header = new DataView(new ArrayBuffer(30));
     header.setUint32(0, 0x04034b50, true);
     header.setUint16(4, 20, true);
+    // Copy the UTF-8 filename flag into both the local and central headers.
+    if (name.some((byte) => byte >= 128)) header.setUint16(6, 0x0800, true);
     header.setUint16(12, 33, true); // Fixed DOS date, no capture timestamp.
     header.setUint32(14, ~crc, true);
     header.setUint32(18, bytes.length, true);
@@ -1613,11 +1616,11 @@ confirmSave.onclick = async () => {
           ? await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
           : await encodeMotion(choices.querySelector('canvas.' + letter), ext);
       if (!png) throw Error();
-      const name = fileBase()+'-'+letter + '-' + designs[letter] + '.' + ext.toLowerCase();
+      const name = cardFile(letter + '-' + designs[letter], ext);
       if (all) images.push({ name, bytes: new Uint8Array(await png.arrayBuffer()) });
       else downloadBlob(png, name);
     }
-    if (all) downloadBlob(imageZip(images), fileBase()+'-cards.zip');
+    if (all) downloadBlob(imageZip(images), cardFile('', ext, true));
     dialog.close();
     statusLine(
       all
