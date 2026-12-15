@@ -541,6 +541,12 @@ function chooseZero(j) {
   for (const key of ['rate', 'delta']) {
     const f = frames[key],
       guide = f.cv.parentNode.querySelector('.guide');
+    // Empty ranges and spatial XY views do not have a time-based Y scale.
+    if (key === 'delta' && !f.Y) {
+      guide.hidden = true;
+      f.cv.parentNode.querySelector('.marker').hidden = true;
+      continue;
+    }
     guide.hidden = false;
     guide.style.left = f.X(t) + 'px';
     if (key === 'delta') {
