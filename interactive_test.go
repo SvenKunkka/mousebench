@@ -77,7 +77,7 @@ func TestFullReport(t *testing.T) {
 	if err != nil || strings.Contains(html, "__MOUSEBENCH_JSON__") || !strings.Contains(html, appTitle) || !strings.Contains(html, `lang="en"`) || !strings.Contains(html, protocol) || strings.Contains(html, "https://") {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Motion Signature", "Motion Replay", "Speed Map", "Motion Density", "Direction Radar", "3D Motion Helix", "Polling Spectrum", "XY Oscilloscope", "function renderVisual(", "function encodeMotion(", "GIF89a", "video/mp4", "value=\"signature\""} {
+	for _, want := range []string{"Motion Signature", "Motion Replay", "Speed Map", "Motion Density", "Direction Radar", "3D Motion Helix", "Polling Spectrum", "XY Oscilloscope", "function renderVisual(", "function startViewer(", "function plotImage(", "Clean View", "3840x2160", "2160x3840", "2160x2160", "2160x2880", "Box zoom", "value=\"0.001\"", "function encodeMotion(", "GIF89a", "video/mp4", "value=\"signature\""} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing offline feature %q", want)
 		}

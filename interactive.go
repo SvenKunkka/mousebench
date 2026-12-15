@@ -20,6 +20,9 @@ var reportTemplate string
 //go:embed visuals.js
 var visualsJS string
 
+//go:embed focus.js
+var focusJS string
+
 //go:embed media.js
 var mediaJS string
 
@@ -139,7 +142,7 @@ func reportHTML(d reportData) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	page := strings.NewReplacer("__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS).Replace(reportTemplate)
+	page := strings.NewReplacer("__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
 	return strings.Replace(page, "__MOUSEBENCH_JSON__", string(j), 1), nil
 }
 func saveReport(dir string, s *session) (string, error) {
@@ -154,7 +157,7 @@ func saveReport(dir string, s *session) (string, error) {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.1-%s.html", time.Now().Format("20060102-150405.000000000")))
+	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.2-%s.html", time.Now().Format("20060102-150405.000000000")))
 	f, err := os.CreateTemp(dir, ".mousebench-*")
 	if err != nil {
 		return "", err

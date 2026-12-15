@@ -44,19 +44,11 @@ function pin(p) {
   if ($('pins').getAttribute('aria-pressed') !== 'true') return;
   if (anchors.length === 2) anchors = [];
   anchors.push(p);
-  movement();
+  render();
+  cursorPoint = p;
 }
-function pinLines(f) {
+function measurementText() {
   if ($('pins').getAttribute('aria-pressed') !== 'true') return;
-  const { c, X, u, b, pos } = f;
-  anchors.forEach((p, i) => {
-    if (sec(p) < lo || sec(p) >= hi) return;
-    const x = pos ? pos.X(p) : X(sec(p)),
-      y = pos ? pos.Y(p) : u + 13;
-    if (pos) dot(c, x, y, 5, colors.hot);
-    else line(c, x, u, x, b, colors.hot, 1.6);
-    text(c, i ? 'B' : 'A', x + (i ? 4 : -13), y, colors.fg);
-  });
   put(
     'measure',
     !anchors.length
@@ -72,17 +64,24 @@ function pinLines(f) {
 function xyPlot(f, max) {
   const { c, l, e, u, b, H, W } = f,
     k = Math.min(W, H) / (2 * max + 1);
-  const X = (p) => (l + e) / 2 + p[3] * k,
-    Y = (p) => (b + u) / 2 + p[4] * k;
+  const { X, Y } = cameraProjection(
+    { X: (p) => (l + e) / 2 + p[3] * k, Y: (p) => (b + u) / 2 + p[4] * k },
+    f.w,
+    f.h,
+    'delta',
+  );
+  const zero = [0, 0, 0, 0, 0],
+    ox = X(zero),
+    oy = Y(zero);
   f.pos = { X, Y };
-  line(c, l, (b + u) / 2, e, (b + u) / 2, colors.faint);
-  line(c, (l + e) / 2, u, (l + e) / 2, b, colors.faint);
-  text(c, '+X', e - 14, (b + u) / 2 - 6, colors.muted);
-  text(c, '+Y ↓', (l + e) / 2 + 7, b, colors.muted);
+  line(c, l, oy, e, oy, colors.faint);
+  line(c, ox, u, ox, b, colors.faint);
+  text(c, '+X', e - 14, oy - 6, colors.muted);
+  text(c, '+Y ↓', ox + 7, b, colors.muted);
   c.globalAlpha = 0.33;
   for (const p of visible) dotSample(c, X(p), Y(p), colors.a);
   c.globalAlpha = 1;
-  pinLines(f);
+  measurementText();
   put('movement', num(visible.length) + ' events · ±' + num(max));
 }
 // Aggregate in pixel-sized cells on the log interval axis. Only known intervals enter.
@@ -160,10 +159,18 @@ function densityPlot(c, rows, proj, w, h, contour, ink) {
     a = new Float32Array(nx * ny),
     b = new Float32Array(a.length);
   const { X, Y } = proj;
-  for (const p of rows) a[Math.floor(X(p) / 3) + nx * Math.floor(Y(p) / 3)]++;
+  for (const p of rows) {
+    const x = X(p),
+      y = Y(p);
+    if (x >= 0 && x < w && y >= 0 && y < h) a[Math.floor(x / 3) + nx * Math.floor(y / 3)]++;
+  }
   for (let pass = 0; pass < 4; pass++) {
     const stride = pass % 2 ? nx : 1;
-    for (let i = stride; i < a.length - stride; i++) b[i] = (a[i - stride] + 2 * a[i] + a[i + stride]) / 4;
+    for (let i = 0; i < a.length; i++) {
+      const left = stride === 1 && i % nx === 0 ? 0 : a[i - stride] || 0;
+      const right = stride === 1 && i % nx === nx - 1 ? 0 : a[i + stride] || 0;
+      b[i] = (left + 2 * a[i] + right) / 4;
+    }
     a.set(b);
   }
   let peak = 0;
@@ -206,7 +213,9 @@ function radar(c, rows, w, h, ink, card) {
     peak = Math.max(1, ...sectors.map(total));
   const rad = Math.min(w, h) / 2 - 22;
   c.save();
-  c.translate(w / 2, h / 2);
+  const cam = camera(card ? null : 'radar');
+  c.translate(w * (0.5 + cam.x), h * (0.5 + cam.y));
+  c.scale(cam.z, cam.z);
   c.strokeStyle = ink;
   c.globalAlpha = 0.28;
   for (let i = 1; i <= 4; i++) {
@@ -236,7 +245,10 @@ function radar(c, rows, w, h, ink, card) {
   text(c, 'L', -rad - 12, 5, ink, 'center');
   text(c, 'R', rad + 12, 5, ink, 'center');
   c.restore();
-  if (!card) put('readout', num(fmt(peak)) + ' counts');
+  if (!card) {
+    put('readout', num(fmt(peak)) + ' counts');
+    if (!paper) sectorData = sectors;
+  }
 }
 function helix(c, rows, base, w, h, ink, card, time) {
   const { a, z, t, b } = bounds(base);
@@ -250,10 +262,14 @@ function helix(c, rows, base, w, h, ink, card, time) {
   const factor = k / Math.max(z - a, b - t, 1);
   const at = card ? 0 : lo,
     span = Math.max(0.001, card ? duration : hi - lo);
+  const cam = camera(card ? null : 'helix');
   function xyz(x, y, s) {
     const u = (x - (z + a) / 2) * factor,
       v = (y - (b + t) / 2) * factor;
-    return [w / 2 + cos * u - sin * v, h / 2 + (sin * u + cos * v) * st - (s - 0.5) * k * ct];
+    return [
+      w * (0.5 + cam.x) + cam.z * (cos * u - sin * v),
+      h * (0.5 + cam.y) + cam.z * ((sin * u + cos * v) * st - (s - 0.5) * k * ct),
+    ];
   }
   const pos = (p) => xyz(p[1], p[2], (sec(p) - at) / span);
   c.save();
@@ -284,14 +300,6 @@ function helix(c, rows, base, w, h, ink, card, time) {
     const p = rows[i],
       fraction = (sec(p) - at) / span,
       band = Math.floor(fraction * 64);
-    if (
-      prev &&
-      !p[6] &&
-      i % Math.max(1, Math.floor(rows.length / 6000)) &&
-      i + 1 < rows.length &&
-      !rows[i + 1][6]
-    )
-      continue;
     const xy = pos(p);
     if (!prev || p[6] || band !== level) {
       if (prev) c.stroke();
@@ -308,8 +316,9 @@ function helix(c, rows, base, w, h, ink, card, time) {
     dot(c, ...prev, 4, ink);
   }
   c.restore();
-  text(c, 'Z ↑ ' + (at + span).toFixed(2) + ' s', 8, 18, ink);
-  text(c, at.toFixed(2) + ' s', 8, h - 6, ink);
+  text(c, 'Z ↑ ' + (at + span).toFixed(5) + ' s', 8, 18, ink);
+  text(c, at.toFixed(5) + ' s', 8, h - 6, ink);
+  return { X: (p) => pos(p)[0], Y: (p) => pos(p)[1] };
 }
 function renderVisual(c, mode, w, h, theme, card = false, time = duration) {
   const base = card ? points : visible,
@@ -351,7 +360,7 @@ function renderVisual(c, mode, w, h, theme, card = false, time = duration) {
     return;
   }
   const delta = mode === 'density' && (card || $('space').value === 'delta'),
-    proj = project(base, w, h, delta ? 3 : 1);
+    proj = cameraProjection(project(base, w, h, delta ? 3 : 1), w, h, card ? null : currentArt());
   if (mode === 'speed') speedMap(c, rows, proj, card);
   else densityPlot(c, rows, proj, w, h, delta, ink);
   return proj;
@@ -370,6 +379,7 @@ function drawArt() {
   c.clearRect(0, 0, w, h);
   c.save();
   artProjection = renderVisual(c, artMode, w, h, style);
+  if (artProjection) highlights('art', { pos: artProjection, c, w, h });
   c.restore();
 }
 function labRender() {
@@ -450,7 +460,8 @@ function labRender() {
   $('seek').max = hi;
   if (player < lo || player > hi) player = lo;
   $('seek').value = player;
-  put('clock', player.toFixed(3) + ' / ' + hi.toFixed(2) + ' s');
+  put('clock', player.toFixed(5) + ' / ' + hi.toFixed(5) + ' s');
+  if (active) $('art').style.touchAction = 'none';
   $('play').disabled = $('seek').disabled = !visible.length;
   if (!visible.length) {
     pauseReplay();
@@ -471,7 +482,10 @@ function spin(now) {
   if (rotationTime) yaw += Math.min(0.1, (now - rotationTime) / 1000) * 0.58;
   rotationTime = now;
   const rect = $('art').getBoundingClientRect();
-  if (rect.bottom > 0 && rect.top < innerHeight) drawArt();
+  if (rect.bottom > 0 && rect.top < innerHeight) {
+    drawArt();
+    if (cursorPoint) artMarker(cursorPoint);
+  }
   spinFrame = requestAnimationFrame(spin);
 }
 function hideArt() {
@@ -482,10 +496,13 @@ function artPointer(e) {
     yaw += (e.clientX - drag.x) * 0.012;
     pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * 0.01));
     drag = { x: e.clientX, y: e.clientY };
+    hideArt();
     drawArt();
     return;
   }
-  if (!artProjection || !visible.length) return;
+  if (!visible.length || running) return;
+  if (artMode === 'radar') return inspectSector(e);
+  if (!artProjection) return;
   const { X, Y } = artProjection;
   let near,
     best = Infinity;
@@ -497,6 +514,30 @@ function artPointer(e) {
     }
   }
   inspect(near, 'art');
+  showArtSample(near, e.offsetX, e.offsetY);
+}
+let sectorData = [];
+function inspectSector(e) {
+  const cam = camera('radar'),
+    cv = $('art'),
+    x = e.offsetX - cv.clientWidth * (0.5 + cam.x),
+    y = e.offsetY - cv.clientHeight * (0.5 + cam.y);
+  const i = (Math.round((Math.atan2(-y, x) * 36) / tau) + 36) % 36,
+    s = sectorData[i];
+  if (!s) return;
+  const tip = cv.parentNode.querySelector('.tip');
+  tip.textContent =
+    i * 10 +
+    '° ± 5° · ' +
+    num(fmt(s[0] + s[1] + s[2])) +
+    ' counts\nLow / mid / high  ' +
+    s.map((v) => num(fmt(v))).join(' / ');
+  tip.hidden = false;
+  tip.style.left = clamp(e.offsetX + 10, 0, cv.clientWidth - tip.offsetWidth) + 'px';
+  tip.style.top = clamp(e.offsetY - 62, 0, cv.clientHeight - tip.offsetHeight) + 'px';
+}
+function showArtSample(near, px, py) {
+  const { X, Y } = artProjection;
   const i = sectionAt(near),
     hz = scale.Omit[i]
       ? 'Excluded window'
@@ -515,11 +556,16 @@ function artPointer(e) {
     ' · ' +
     num(fmt(speedValue(near))) +
     ' counts/s';
+  if (artMode === 'density') {
+    let n = 0;
+    for (const p of visible) if (Math.hypot(X(p) - px, Y(p) - py) <= 12) n++;
+    tip.textContent += '\n' + num(n) + ' samples within 12 px';
+  }
   mark.hidden = tip.hidden = false;
   mark.style.left = X(near) + 'px';
   mark.style.top = Y(near) + 'px';
-  tip.style.left = Math.max(0, Math.min(e.offsetX + 14, $('art').clientWidth - tip.offsetWidth)) + 'px';
-  tip.style.top = Math.max(0, e.offsetY - tip.offsetHeight - 12) + 'px';
+  tip.style.left = Math.max(0, Math.min(px + 14, $('art').clientWidth - tip.offsetWidth)) + 'px';
+  tip.style.top = Math.max(0, py - tip.offsetHeight - 12) + 'px';
 }
 function upper(rows, time) {
   let a = 0,
@@ -536,11 +582,11 @@ function clearTrail() {
 }
 function trail(p) {
   clearTrail();
-  if (reduced.matches || !frames.path.pos) return;
+  if (reduced.matches || !frames.path.pos || !+$('trailLength').value) return;
   const { X, Y } = frames.path.pos;
   let j = upper(visible, sec(p)) - 1;
   for (let i = 0; i < particles.length; i++) {
-    const target = sec(p) - (i + 1) * 0.007;
+    const target = sec(p) - ((i + 1) * Number($('trailLength').value)) / 15000;
     while (j >= 0 && sec(visible[j]) > target) {
       if (visible[j][6]) return;
       j--;
@@ -560,7 +606,7 @@ function pauseReplay() {
 function atTime(t) {
   player = t;
   $('seek').value = t;
-  put('clock', t.toFixed(3) + ' / ' + hi.toFixed(2) + ' s');
+  put('clock', t.toFixed(5) + ' / ' + hi.toFixed(5) + ' s');
   const i = upper(visible, t) - 1,
     p = visible[i];
   if (t >= hi) {
@@ -612,13 +658,18 @@ function startLab() {
     };
   $('space').onchange = labRender;
   $('spin').onclick = () => {
+    hideArt();
     if ($('spin').getAttribute('aria-pressed') === 'true') return stopSpin();
     $('spin').setAttribute('aria-pressed', 'true');
     put('spin', 'Pause');
     spinFrame = requestAnimationFrame(spin);
   };
-  $('magnify').oninput = drawArt;
+  $('magnify').oninput = () => {
+    hideArt();
+    drawArt();
+  };
   $('home').onclick = () => {
+    cameras.delete('helix');
     stopSpin();
     pitch = 0.51;
     yaw = -0.64;
@@ -635,11 +686,21 @@ function startLab() {
   cv.onpointermove = artPointer;
   cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = () => (drag = null);
   cv.onpointerleave = (event) => {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || running) return;
     hideArt();
     clearHover();
   };
   cv.onkeydown = (e) => {
+    if (artProjection && e.key === 'Enter' && cursorPoint) {
+      pin(cursorPoint);
+      return;
+    }
+    if (artProjection && ['ArrowLeft', 'ArrowRight'].includes(e.key) && (artMode !== 'helix' || e.shiftKey)) {
+      e.preventDefault();
+      const i = visible.indexOf(cursorPoint || nearest(visible, player));
+      stepTo(visible[clamp(i + (e.key === 'ArrowLeft' ? -1 : 1), 0, visible.length - 1)], 'art');
+      return;
+    }
     if (artMode === 'helix' && e.key.startsWith('Arrow')) {
       e.preventDefault();
       stopSpin();
@@ -678,13 +739,13 @@ function startLab() {
     if (xy) $('cx').checked = $('cy').checked = true;
     put('yscale', xy ? 'Equal X / Y scale' : 'Symmetric asinh scale');
     clearHover();
-    movement();
+    render();
   };
   for (const id of ['cx', 'cy'])
     $(id).onchange = () => {
       if (!$('cx').checked && !$('cy').checked) $(id === 'cx' ? 'cy' : 'cx').checked = true;
       clearHover();
-      movement();
+      render();
     };
   $('pins').onclick = () => {
     const on = $('pins').getAttribute('aria-pressed') === 'true';
@@ -694,12 +755,11 @@ function startLab() {
   $('erase').onclick = () => {
     anchors = [];
     put('measure', 'Use ← / → to step through individual samples.');
-    movement();
+    render();
   };
   $('spec').onchange = () => {
     clearHover();
-    intervals();
-    labRender();
+    render();
   };
   $('seek').oninput = () => {
     pauseReplay();

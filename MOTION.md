@@ -1,8 +1,8 @@
-# MouseBench Motion 1.1 for Windows
+# MouseBench Motion 1.2 for Windows
 
 ## Start a run
 
-1. Download MouseBench-Motion-1.1-win-x64.exe and run it directly, or choose Extract All on the ZIP and open the EXE inside. You do not need to install Go, drivers or other dependencies. The executable is unsigned. Check its source and compare the SHA-256 digest against SHA256SUMS.txt. In PowerShell, run Get-FileHash .\MouseBench-Motion-1.1-win-x64.exe in the download folder.
+1. Download MouseBench-Motion-1.2-win-x64.exe and run it directly, or choose Extract All on the ZIP and open the EXE inside. You do not need to install Go, drivers or other dependencies. The executable is unsigned. Check its source and compare the SHA-256 digest against SHA256SUMS.txt. In PowerShell, run Get-FileHash .\MouseBench-Motion-1.2-win-x64.exe in the download folder.
 2. Click once inside the application. Use one mouse to draw continuous circles. Keep the window active. The first identifiable device reporting relative movement becomes the selected mouse. If prompted, draw larger circles a little faster.
 3. After a one-second warm-up, the app collects eight seconds of active motion. The entire run ends within 15 seconds. A gap of 300 ms or longer pauses accumulation. Continue moving to make up the missing time.
 4. The report opens automatically. If needed, open the latest HTML file in Downloads / MouseBench with a current version of Edge or Chrome and JavaScript enabled. The file works offline.
@@ -12,7 +12,7 @@
 
 The report measures nonzero relative movement received by Windows. Hand speed, mouse settings, the wireless environment and host scheduling can affect results. These observations cannot establish hardware latency, packet loss, sensor accuracy or DPI.
 
-Switch report layouts at the top. A · Orbit opens first and highlights the path, B · Circuit emphasizes the report rate and C · Print combines a poster with the results. All four charts open together. Hover or touch to inspect the motion report rate, equal-scale path, per-event X/Y movement and available observation intervals. Change the rate window above the report rate chart. Use the time range and slider below it to zoom and pan all four charts. The display settings do not change the score.
+Switch report layouts at the top. A · Orbit opens first and highlights the path, B · Circuit emphasizes the report rate and C · Print combines a poster with the results. All four measurement charts and the motion analysis panel open together. Hover or touch to inspect the motion report rate, equal-scale path, per-event X/Y movement and available observation intervals. Change the rate window above the report rate chart. Use the time range and slider below it to zoom and pan all four charts. The display settings do not change the score.
 
 Hatching marks long gaps of unknown cause. Dots identify short gaps between 50 and 300 ms. The full mean includes all time after warm-up. Sustained Hz is the mean of retained primary windows. Coverage is the proportion of complete primary windows retained.
 
@@ -30,6 +30,21 @@ Hatching marks long gaps of unknown cause. Dots identify short gaps between 50 a
 The X and Y movement tracks share a time axis. The interval chart uses a log scale and a side histogram of log counts. Highlights above 1 ms are visual aids only. The report rate axis follows the values in view. Use the arrow keys on a chart to inspect samples and Escape to clear the readout.
 
 Use Choose report to open a local HTML file and Reset to clear the comparison. The system file picker uses the language of your operating system. Compare reports only under equivalent conditions with the same MB-MOTION-v2 protocol. The comparison tool also reads earlier MB-MOTION-v2 reports with localized confidence labels. Other protocols and low-confidence runs are excluded.
+
+## Focus on one chart
+
+Use the expand icon at the top right of a plot. Switch charts with the arrows or the chart menu. Double-click a plot or choose **Fullscreen**. If the browser blocks fullscreen, the chart fills the tab. Press Esc to leave one layer at a time.
+
+- Roll the wheel to zoom around the pointer, drag a box to zoom in or Shift-drag to pan. On touchscreens, select **Pan** or **Box zoom**. Double-click a time axis or choose **Reset** to start over.
+- Zoom from **Full run** down to 1 ms. Box a cluster in **Polling Spectrum** and check the marked events in the XY tracks, rate chart and path. The Hz values still use the selected rate window.
+- Step with ← and →. Use **Measure Δt** and Enter to mark two samples. Space plays or pauses when the chart has focus. Adjust trail length, inspect local density or sector travel, and rotate the 3D view.
+- **Clean View** shows the chart, metrics and an optional model name. Double-click the chart or press Esc to restore controls.
+
+The time presets are Full run, 2 s, 1 s, 500 ms, 100 ms, 50 ms, 10 ms and 1 ms. Zoom changes the displayed interval only. Dots on the zoomed rate chart mark actual event times at the original window rate. You can step across events with the same timestamp. Their separate arrival times are unknown.
+
+In Motion Signature, choose a trail of 30, 105, 300 or 1000 ms, or turn it off. The density readout counts samples within 12 display pixels of the pointer. The neighborhood changes with zoom. Radar angles increase counterclockwise from right. In 3D, drag to rotate and Shift-drag to pan. Use Shift with the left or right arrow key to step through samples while keeping the viewing angle.
+
+To export one chart with its current time range, display mode and optional model label, choose PNG in focus view. The chart is redrawn for 16:9 (3840 × 2160), 9:16 (2160 × 3840), 1:1 (2160 × 2160) or 3:4 (2160 × 2880). The image includes the model text you enter. The separate share cards always use the full run and omit this text.
 
 ## Measurement and scoring
 
