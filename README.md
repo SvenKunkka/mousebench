@@ -1,57 +1,77 @@
-# MouseBench
+# MouseBench Motion 1.0 for Windows
 
-鼠标报告测试台。Mac 在 IOHID 回调里用 `mach_absolute_time` 记下报告到达的时间。Windows 10/11 x64 在单独线程收到 Raw Input 时用 QPC 记时间。零位移、只有按键、只有滚轮的报告都会留下。不需要管理员，也不使用 ETW。
+[English](#english) · [简体中文](#简体中文)
 
-跑分口径是 **mb-2**。测到的回报率只显示，不因为数字更高就得分更高。有线和 2.4G 分开计分，蓝牙单独成组。传感器、按键、滚轮、空包率和短间隔抬高只显示。这些标签描述的是电脑收到的报告形状，不能单独证明无线丢包、USB 断连或某一颗主控的固件缺陷。本程序不测量点击到画面的延迟。
+## English
 
-公开排行只放成绩卡：<https://svenkunkka.github.io/mousebench-leaderboard/>。软件里的提交把成绩卡留在本机，公开页不会因此自动多出一条。
+MouseBench Motion measures mouse polling rate and motion stability on **Windows x64**. One click starts a short run. The interactive report opens locally and works offline.
 
-测量想法参考了若干公开鼠标测试工具，并按行为重新实现。本仓库没有复制 GPL / AGPL 源码。对照说明见 [COMPARISON.md](COMPARISON.md)。
+**[Download the portable EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.exe)** · [ZIP with English instructions](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.zip) · [SHA-256 checksums](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/SHA256SUMS.txt) · [Motion 1.0 release](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.0)
 
-## 许可
+### Run a test
 
-[MIT](LICENSE)
+1. Run the EXE directly or extract the ZIP first. No installation or additional runtime is required. The executable is unsigned. Check the SHA-256 digest before opening it.
+2. Click once inside the window and draw steady circles with one mouse. Keep the app in focus. After a one-second warm-up, the app collects eight seconds of active motion within a 15-second limit.
+3. The HTML report opens automatically. If needed, open the newest report in `Downloads/MouseBench` with Edge or Chrome. To repeat, return to the app and click again.
 
-## 下载安装
+### Read the four charts
 
-GitHub Releases 当前提供 2.0.0 安装包。要使用本仓库的 Fixed R2（2.0.1），请按下方命令构建。
+All four charts open together. Hover to inspect a sample. Select a shorter time range and drag the slider to zoom and pan across all four charts.
 
-### Windows 10/11 x64
+| Chart | What it shows |
+| --- | --- |
+| Motion report rate | Nonzero movement reports per second in 10, 50, 200 or 1000 ms windows |
+| Motion path | Cumulative movement with equal X and Y scales |
+| Per-event movement | Horizontal and vertical movement in device counts |
+| Observed intervals | Time between eligible, individually read events. Unknown intervals stay blank. |
 
-从 [Releases](https://github.com/SvenKunkka/mousebench/releases) 下载已发布的 `MouseBench.exe`，直接运行。不需要安装，不需要管理员权限。
+A gap of **300 ms or more** pauses active time. Resume drawing circles to make up the difference. The timeline and full mean retain every gap. The continuous motion score excludes overlapping windows while keeping shorter dips. A gap alone cannot identify its cause.
 
-**重要：** Windows 程序尚未在真实 Windows 系统和真实鼠标上验证。交付说明见 [WINDOWS_DELIVERY.md](WINDOWS_DELIVERY.md)。
+Confidence is independent of the score. One long gap lowers confidence. Repeated long gaps, insufficient coverage or input errors can withhold the score. Repeat under the same conditions and compare only `MB-MOTION-v2` reports.
 
-### macOS 15+
+### Export and privacy
 
-从 [Releases](https://github.com/SvenKunkka/mousebench/releases) 下载 `MouseBench.dmg`，打开后拖入应用程序文件夹。
+Choose **Export ZIP** to save `raw.csv`, `summary.json` and an optional `metadata.csv` template. The app uploads nothing. Both the HTML and ZIP contain the recording. Share them privately.
 
-## 从源码构建
+The uncalibrated reference score reflects movement observed by Windows. Hand speed, settings and system scheduling affect the result. It cannot establish hardware latency, packet loss, sensor accuracy or DPI.
 
-### Mac 测试和安装
+### Source and license
 
-需要 macOS 15 和命令行开发工具。这台开发机上的 SwiftPM 清单链接不上，所以测试和安装走脚本：
+Use the [windows-quick-benchmark branch](https://github.com/SvenKunkka/mousebench/tree/windows-quick-benchmark) for the Motion source and the [1.0 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0) for the exact release. The default branch retains historical code. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
 
-```sh
-bash scripts/test.sh
-bash scripts/build-app.sh
-```
+## 简体中文
 
-`scripts/test.sh` 编译分析核心并运行单元测试，同时编译 Windows 计分的 C 测试。`scripts/build-app.sh` 会先跑测试，再生成 `.build/MouseBench.app`。可用 `MOUSEBENCH_DEST` 指定空的目标路径。
+MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运动稳定性。单击即可开始，交互式报告在本机打开，支持离线查看。
 
-### Mac 交叉编译 Windows 程序
+**[下载便携版 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.exe)** · [下载含英文说明的 ZIP](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.zip) · [SHA-256 校验文件](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/SHA256SUMS.txt) · [Motion 1.0 正式发布页](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.0)
 
-需要 `x86_64-w64-mingw32-gcc` 和 `x86_64-w64-mingw32-windres`。
+### 快速测试
 
-```sh
-bash windows/build-exe.sh
-```
+1. 直接运行 EXE，或将 ZIP 全部解压后运行。无需安装程序或额外运行库。程序未签名，打开前请核对 SHA-256。
+2. 在窗口内单击一次，只用一只鼠标连续平稳画圈，保持窗口在前台。预热 1 秒后累计 8 秒有效运动，全程最长 15 秒。
+3. HTML 报告会自动打开。如未打开，请用 Edge 或 Chrome 打开“下载”文件夹下 `MouseBench` 中最新的报告。切回程序再单击一次即可复测。
 
-生成 `.build/MouseBench.exe`。它是 Windows 10/11 x64 图形程序，清单为 `asInvoker`。
+### 查看四张图表
 
-## Fixed R2（2.0.1）
+四张图默认展开。悬停可查看样本，选择较短的时间范围并拖动滑块，可联动缩放和平移四张图。
 
-- Windows 采集停止后可查看轨迹和间隔图，并导出原始 CSV。设备身份在单鼠采集时锁定，混合采集保留图表和数据导出。
-- macOS 支持回读 MouseBench 原生 CSV 并校验输入时间。间隔图对异常标签做分行处理。
-- 评分仍标记 mb-2。R2 修正了微动停顿及长间隔的重复扣分，成绩卡用 2.0.1 区分。R2 的本地成绩与旧版分目录存放，分别位于 macOS 的 `~/Library/Application Support/MouseBench-R2` 和 Windows 的 `%LOCALAPPDATA%\MouseBench-R2`。
-- Windows x64 已交叉编译，共享图表与数据逻辑已在 macOS 跑过回归。Windows 窗口和物理设备仍待目标系统测试。
+| 图表 | 显示内容 |
+| --- | --- |
+| 回报率波形 | 按 10、50、200 或 1000 毫秒窗口统计每秒非零运动报告数 |
+| 运动轨迹 | X、Y 两轴等比例显示累计位移 |
+| 单次位移 | 每条事件的水平与垂直位移，单位为设备计数 |
+| 观察间隔 | 符合条件的独立读取事件之间的时间，未知间隔留空 |
+
+空档达到 **300 毫秒** 时暂停累计有效时间，继续画圈即可补足。时间轴和全程均值保留全部空档。连续运动参考分排除与长空档重叠的窗口，保留较短的低谷。仅凭空档无法判断原因。
+
+可信度单独评估。一次长空档会降低可信度。多次长空档、覆盖不足或输入异常等情况可能不显示分数。请在相同条件下复测，只比较 `MB-MOTION-v2` 协议的报告。
+
+### 导出与隐私
+
+点击 **Export ZIP** 可保存原始记录 `raw.csv`、摘要 `summary.json` 和可选补录模板 `metadata.csv`。程序不会上传数据。HTML 和 ZIP 都含采集记录，请仅通过私下渠道分享。
+
+参考分尚未校准，反映 Windows 观察到的运动表现。手速、设置和系统调度都会影响结果，无法据此推断硬件延迟、真实丢包、传感器精度或 DPI。
+
+### 源码与许可
+
+Motion 源码位于 [windows-quick-benchmark 分支](https://github.com/SvenKunkka/mousebench/tree/windows-quick-benchmark)，本次正式版对应 [1.0 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0)。默认分支保留历史代码。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。
