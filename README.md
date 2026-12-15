@@ -37,7 +37,7 @@ The uncalibrated reference score reflects movement observed by Windows. Hand spe
 
 ### Source and license
 
-Use the [windows-quick-benchmark branch](https://github.com/SvenKunkka/mousebench/tree/windows-quick-benchmark) for the Motion source and the [1.0 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0) for the exact release. The default branch retains historical code. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
+Use the [main branch](https://github.com/SvenKunkka/mousebench/tree/main) for the Motion source and the [1.0 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0) for the exact release. The default branch retains historical code. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
 
 ## 简体中文
 
@@ -74,4 +74,4 @@ MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运
 
 ### 源码与许可
 
-Motion 源码位于 [windows-quick-benchmark 分支](https://github.com/SvenKunkka/mousebench/tree/windows-quick-benchmark)，本次正式版对应 [1.0 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0)。默认分支保留历史代码。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。
+Motion 源码位于 [main 分支](https://github.com/SvenKunkka/mousebench/tree/main)，本次正式版对应 [1.0 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0)。默认分支保留历史代码。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。
