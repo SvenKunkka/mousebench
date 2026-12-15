@@ -74,6 +74,7 @@ func main() {
 		state = "error"
 		notice = "Mouse input unavailable. Restart the app."
 	}
+	refreshDevices()
 	showWindow.Call(hwnd, 5)
 	updateWindow.Call(hwnd)
 	var m message
@@ -99,11 +100,18 @@ type saved struct {
 
 var ready = make(chan saved, 1)
 
-func start(h handle) {
+func start(h handle, mode string, key uintptr) {
 	if !engineReady || state == "run" || state == "saving" {
 		return
 	}
 	record = newSession(time.Now())
+	record.mode = mode
+	if key != 0 {
+		record.lock(key, record.register(key, tagsFor(key)))
+	}
+	if mode == multi {
+		record.events = make([]event, 0, 360000)
+	}
 	liveHz, progress, elapsed = 0, 0, 0
 	prompt = "Warm up with steady circles"
 	state = "run"
@@ -128,13 +136,24 @@ func finish(h handle, reason string) {
 		s.advance(time.Since(s.start))
 		s.reason = reason
 	}
+	for key, d := range s.devices {
+		if d.tags == "" {
+			d.tags = tagsFor(key)
+		}
+	}
+	rounds = append(rounds, s)
+	if s.mode == benchmark && len(rounds) < 3 && (s.reason == complete || s.reason == timeout) && s.selected != 0 {
+		start(h, benchmark, s.selected)
+		return
+	}
+	run := rounds
 	dirty(h)
 	// Ownership transfers once. Encoding and disk I/O never run in WM_INPUT.
 	go func() {
 		dir, err := reportDir()
 		var path string
 		if err == nil {
-			path, err = saveReport(dir, s)
+			path, err = saveReport(dir, run...)
 		}
 		ready <- saved{path, s.reason, err}
 		postMessage.Call(h, wmReportReady, 0, 0)
@@ -149,6 +168,7 @@ func showResult(h handle) {
 		return
 	}
 	state = "done"
+	rounds = nil
 	notice = r.reason
 	if r.err != nil {
 		notice = "Cannot save the report. Check Downloads permissions."
@@ -222,14 +242,21 @@ func tick(h handle) {
 		finish(h, "")
 		return
 	}
-	n := record.closed
+	elapsed = int(record.elapsed / time.Second)
+	dev := record.primary()
+	if dev == nil {
+		prompt = "Move your primary mouse to lock it"
+		dirty(h)
+		return
+	}
+	n := dev.closed
 	if n > 0 {
-		b := record.bins[n-1]
+		b := dev.bins[n-1]
 		liveHz = b.reports * 5
 		switch {
 		case record.elapsed < warmup:
 			prompt = "Warm up with steady circles"
-		case record.elapsed-record.lastMotion >= longGap:
+		case record.elapsed-dev.lastMotion >= longGap:
 			prompt = "Paused. Resume drawing circles."
 		case !b.enough():
 			prompt = "Draw larger circles a little faster"
@@ -237,8 +264,15 @@ func tick(h handle) {
 			prompt = "Keep drawing steady circles"
 		}
 	}
-	progress = record.active
-	elapsed = int(record.elapsed / time.Second)
+	progress = dev.active
+	if record.mode == multi {
+		for _, d := range record.tracks {
+			if d.active > 0 && d.active < progress {
+				progress = d.active
+				prompt = fmt.Sprintf("Keep all mice moving. D%d needs more motion.", d.id)
+			}
+		}
+	}
 	dirty(h)
 }
 func windowProc(h handle, m uint32, w, l uintptr) uintptr {
@@ -254,9 +288,27 @@ func windowProc(h handle, m uint32, w, l uintptr) uintptr {
 		paintWindow(h)
 		return 0
 	case wmLeftDown:
-		start(h)
+		handleChoice(h, int32(int16(l>>16)))
 		return 0
 	case wmKeyDown:
+		if state != "run" && state != "saving" && engineReady && l&(1<<30) == 0 {
+			if w == 'D' {
+				nextDevice()
+				dirty(h)
+				return 0
+			}
+			if !missing && (w == 13 || w == 'Q' || w == 'M' || w == 'B') {
+				rounds = nil
+				mode := quick
+				if w == 'M' {
+					mode = multi
+				} else if w == 'B' {
+					mode = benchmark
+				}
+				start(h, mode, chosen)
+				return 0
+			}
+		}
 		if w == 27 {
 			finish(h, "Canceled.")
 			return 0
@@ -264,9 +316,7 @@ func windowProc(h handle, m uint32, w, l uintptr) uintptr {
 	case wmKillFocus:
 		finish(h, "Window lost focus.")
 	case wmInputDeviceChange:
-		if w == 2 && state == "run" && l != 0 && l == record.selected {
-			finish(h, "Reconnect the mouse.")
-		}
+		deviceChange(h, w, l)
 	case wmInput:
 		if state == "run" {
 			receive(l)
@@ -323,18 +373,36 @@ func paintWindow(h handle) {
 	unit := max(10, min(24, min(r.Bottom/12, r.Right/24)))
 	switch state {
 	case "run":
+		title := record.mode
+		if title == benchmark {
+			title += fmt.Sprintf("   ·   Round %d / 3", len(rounds)+1)
+		}
+		title += fmt.Sprintf("   ·   Primary D%d    ·    %d inputs", record.id, len(record.tracks))
+		if record.id == 0 {
+			title = record.mode + "   ·   Detecting primary"
+		}
+		line(title, -4*unit, unit, quiet)
+		if record.errors > 0 {
+			line("Input errors. Reduce load and repeat.", 3*unit, unit*3/4, quiet)
+		} else if len(record.notices) > 0 {
+			line(record.notices[len(record.notices)-1], 3*unit, unit*3/4, quiet)
+		}
 		line(fmt.Sprintf("%d Hz", liveHz), -unit, unit*3, green)
 		line(prompt, 2*unit, unit, ink)
-		line(fmt.Sprintf("Motion %.1f / 8 s     ·     Elapsed %d / 15 s", float64(progress)/5, elapsed), 4*unit, unit*3/4, quiet)
+		line(fmt.Sprintf("Motion %.1f / 8 s     ·     Elapsed %d / 20 s", float64(progress)/5, elapsed), 4*unit, unit*3/4, quiet)
 	case "saving":
 		line("Saving your offline report…", 0, unit, ink)
 	case "error":
 		line(notice, 0, unit, ink)
-	case "done":
-		line(notice, -unit, min(unit, max(10, r.Right/30)), ink)
-		line("Click here to run again", unit, unit, green)
 	default:
-		line("Click once and draw circles", -unit, unit*3/2, green)
-		line("Keep this window active. Your report opens in about 10 seconds.", unit*2, unit*3/4, quiet)
+		title := "Draw steady circles. Stay in this window for up to 20 seconds per round."
+		if state == "done" {
+			title = notice
+		}
+		line(title, -5*unit, unit*3/4, quiet)
+		line("Quick Test   [Q]", -2*unit, unit*3/2, green)
+		line("Multi-Mouse Test   [M]", 0, unit, ink)
+		line("Benchmark   ·   3 rounds   [B]", 2*unit, unit, ink)
+		line(choiceText(), 4*unit, unit*3/4, quiet)
 	}
 }

@@ -1,17 +1,25 @@
-# MouseBench Motion 1.2 for Windows
+# MouseBench Motion 1.3 for Windows
 
 [English](#english) · [简体中文](#简体中文)
 
 ## English
 
-MouseBench Motion measures mouse polling rate and motion stability on **Windows x64**. One click starts a short run. The interactive report opens locally and works offline.
+MouseBench Motion measures mouse polling rate and motion stability on **Windows 10/11 x64**. One click starts a short run. The interactive report opens locally and works offline.
 
-**[Download the portable EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.2/MouseBench-Motion-1.2-win-x64.exe)** · [ZIP with English instructions](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.2/MouseBench-Motion-1.2-win-x64.zip) · [SHA-256 checksums](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.2/SHA256SUMS.txt) · [Motion 1.2 release](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.2)
+**[Download the portable EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/MouseBench-Motion-1.3-win-x64.exe)** · [ZIP with English instructions](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/MouseBench-Motion-1.3-win-x64.zip) · [SHA-256 checksums](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/SHA256SUMS.txt) · [Motion 1.3 release](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.3)
+
+### What changed in 1.3
+
+**Polling Quality** measures how well the mouse holds its target, on a 0–100 scale. Compare a mouse at two settings without automatically favoring the faster setting. **Performance Score** also rewards higher measured rates and is hidden on share cards by default. Both scores are uncalibrated.
+
+- Choose **Quick Test** (Q), **Multi-Mouse Test** (M) or a three-round **Benchmark** (B). Press D to cycle primary devices. Benchmark reports the median and spread.
+- Inspect the **Device Activity Timeline** first. Select a lane, zoom into an overlap, replay all inputs, then compare rates, trajectories, XY movement, intervals and quality components. Each device has its own motion clock and result. Only Verified results are ranked.
+- Confirm the target or enter a custom rate after capture. Import previous HTML or ZIP recordings locally. The report keeps the old scores separate and computes v3 from the raw events.
 
 ### Run a test
 
 1. Run the EXE directly or extract the ZIP first. No installation or additional runtime is required. The executable is unsigned. Check the SHA-256 digest before opening it.
-2. Click once inside the window and draw steady circles with one mouse. Keep the app in focus. After a one-second warm-up, the app collects eight seconds of active motion within a 15-second limit.
+2. Click Quick Test and draw steady circles with one mouse. Keep the app in focus. After a one-second warm-up, the app collects eight seconds of active motion within a 20-second limit.
 3. The HTML report opens automatically. If needed, open the newest report in `Downloads/MouseBench` with Edge or Chrome. To repeat, return to the app and click again.
 
 ### Explore the recording
@@ -27,9 +35,9 @@ Switch between **A · Orbit** for the path, **B · Circuit** for telemetry and *
 
 Use **Motion Replay** to play, pause or scrub at 0.1× to 2×. The path and waveforms follow the original measurement timeline and skip interpolation across gaps. **Motion analysis** switches between Speed Map, Motion Density, Direction Radar and a rotatable 3D Motion Helix. Inspect individual samples, measure time between two cursors and switch between interval density and scatter in **Professional analysis**.
 
-A gap of **300 ms or more** pauses active time. Resume drawing circles to make up the difference. The timeline and full mean retain every gap. The continuous motion score excludes overlapping windows while keeping shorter dips. A gap alone cannot identify its cause.
+A gap of **300 ms or more** pauses active time. Resume drawing circles to make up the difference. The timeline and full mean retain every gap. Polling Quality excludes overlapping windows while keeping shorter dips. A gap alone cannot identify its cause.
 
-Confidence is independent of the score. One long gap lowers confidence. Repeated long gaps, insufficient coverage or input errors can withhold the score. Repeat under the same conditions and compare only `MB-MOTION-v2` reports.
+Confidence is independent of the score. One long gap lowers confidence. Low confidence suppresses grades. Brief movement may yield a provisional score or activity only. Repeat under the same conditions and compare only `MB-MOTION-v3` reports.
 
 ### Focus on one chart
 
@@ -44,26 +52,34 @@ Use the expand icon at the top right of a plot. Switch charts with the arrows or
 
 Use the download icon for a high-resolution PNG of the current chart, including the optional model name. Choose 16:9 (3840 × 2160), 9:16 (2160 × 3840), 1:1 (2160 × 2160) or 3:4 (2160 × 2880).
 
-Choose **Save share card** to preview three full-run designs. Combine six visuals with three designs. The picker always starts on Orbit with Motion Signature, independently of the report theme. Choose a 1440 × 1920 PNG, animated GIF or MP4 video, or select **All three designs** for one ZIP containing three files in the chosen format. MP4 requires browser H.264 encoding support. Cards contain no raw files or device details.
+Choose **Save share card** to preview three full-run designs. Combine six visuals with three designs. The picker always starts on Orbit with Motion Signature, independently of the report theme. Choose a 1440 × 1920 PNG, animated GIF or MP4 video, or select **All three designs** for one ZIP containing three files in the chosen format. MP4 requires browser H.264 encoding support. Choose Solo, VS, Multi-device or Same mouse / settings. Cards omit raw files. Personal device details are opt-in.
 
-Choose **Export raw ZIP** to save `raw.csv`, `summary.json` and an optional `metadata.csv` template. The app uploads nothing. Both the HTML and raw ZIP contain the recording. Share them privately.
+Choose **Export raw ZIP** to save the selected round, including original data, per-device CSVs, scores and any metadata you enter. The app uploads nothing. Both the HTML and raw ZIP contain the recording. Share them privately.
 
 The uncalibrated reference score reflects movement observed by Windows. Hand speed, settings and system scheduling affect the result. It cannot establish hardware latency, packet loss, sensor accuracy or DPI.
 
 ### Source and license
 
-Use the [main branch](https://github.com/SvenKunkka/mousebench/tree/main) for the Motion source and the [1.2 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.2) for the exact release. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.2/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
+Use the [main branch](https://github.com/SvenKunkka/mousebench/tree/main) for the Motion source and the [1.3 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.3) for the exact release. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.3/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
 
 ## 简体中文
 
-MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运动稳定性。单击即可开始，交互式报告在本机打开，支持离线查看。
+MouseBench Motion 用于测试 **Windows 10/11 x64** 电脑上的鼠标回报率和运动稳定性。单击即可开始，交互式报告在本机打开，支持离线查看。
 
-**[下载便携版 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.2/MouseBench-Motion-1.2-win-x64.exe)** · [下载含英文说明的 ZIP](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.2/MouseBench-Motion-1.2-win-x64.zip) · [SHA-256 校验文件](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.2/SHA256SUMS.txt) · [Motion 1.2 正式发布页](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.2)
+**[下载便携版 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/MouseBench-Motion-1.3-win-x64.exe)** · [下载含英文说明的 ZIP](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/MouseBench-Motion-1.3-win-x64.zip) · [SHA-256 校验文件](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.3/SHA256SUMS.txt) · [Motion 1.3 正式发布页](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.3)
+
+### 1.3 新增功能
+
+**Polling Quality** 以 100 分衡量鼠标维持目标回报率的表现，可比较同一鼠标在不同设置下的稳定程度。**Performance Score** 另计实测频率，分享时默认隐藏。两项评分均未经过硬件标定。
+
+- 单击 **Quick Test**（Q）开始快速测试，**Multi-Mouse Test**（M）并行测试多只鼠标，**Benchmark**（B）连续测三轮并显示中位数和极差。按 D 可切换主设备。
+- 在首屏 **Device Activity Timeline** 选择设备、查看重叠区、框选时间段或同步回放。各设备独立统计有效运动和成绩，可叠加比较回报率、轨迹、XY、间隔和五维雷达。只有 Verified 成绩参与排名。
+- 测试后可确认或自定义每只设备的目标频率。在本地导入旧 HTML 和 ZIP 后保留旧分数，按原始事件重算 v3，再进行同协议比较。
 
 ### 快速测试
 
 1. 直接运行 EXE，或将 ZIP 全部解压后运行。无需安装程序或额外运行库。程序未签名，打开前请核对 SHA-256。
-2. 在窗口内单击一次，只用一只鼠标连续平稳画圈，保持窗口在前台。预热 1 秒后累计 8 秒有效运动，全程最长 15 秒。
+2. 单击 Quick Test，只用一只鼠标连续平稳画圈，保持窗口在前台。预热 1 秒后累计 8 秒有效运动，全程最长 20 秒。
 3. HTML 报告会自动打开。如未打开，请用 Edge 或 Chrome 打开“下载”文件夹下 `MouseBench` 中最新的报告。切回程序再单击一次即可复测。
 
 ### 交互分析与回放
@@ -79,9 +95,9 @@ MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运
 
 **Motion Replay** 支持播放、暂停、拖动和 0.1× 至 2× 回放，轨迹与波形沿正式段原始时间轴联动，空档不补点。**Motion analysis** 可切换速度图、运动密度、方向雷达和可旋转的 3D 时间轨迹。**Professional analysis** 支持逐点查看、双游标测时以及间隔密度和散点切换。
 
-空档达到 **300 毫秒** 时暂停累计有效时间，继续画圈即可补足。时间轴和全程均值保留全部空档。连续运动参考分排除与长空档重叠的窗口，保留较短的低谷。仅凭空档无法判断原因。
+空档达到 **300 毫秒** 时暂停累计有效时间，继续画圈即可补足。时间轴和全程均值保留全部空档。质量分排除与长空档重叠的窗口，保留较短的低谷。仅凭空档无法判断原因。
 
-可信度单独评估。一次长空档会降低可信度。多次长空档、覆盖不足或输入异常等情况可能不显示分数。请在相同条件下复测，只比较 `MB-MOTION-v2` 协议的报告。
+可信度单独评估。一次长空档会降低可信度。低可信度不授等级。短样本可获临时分，极少点仅显示活动。请在相同条件下复测，只比较 `MB-MOTION-v3` 协议的报告。
 
 ### 单图检查
 
@@ -96,12 +112,12 @@ MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运
 
 点击图表右上角的下载图标可将当前视图重绘为高清 PNG，包含选填的型号。支持 16:9（3840 × 2160）、9:16（2160 × 3840）、1:1（2160 × 2160）、3:4（2160 × 2880）。
 
-点击 **Save share card** 预览三款全程成绩卡。六种主图与三套模板可自由组合。导出窗口每次默认选择 Orbit 和 Motion Signature，独立于报告主题。可下载 1440 × 1920 PNG、GIF 动图或 MP4 视频，或选 **All three designs** 一次下载仅含三份所选格式文件的 ZIP。MP4 需要浏览器支持 H.264 编码。分享卡不含原始文件和设备资料。
+点击 **Save share card** 预览三款全程成绩卡。六种主图与三套模板可自由组合。导出窗口每次默认选择 Orbit 和 Motion Signature，独立于报告主题。可下载 1440 × 1920 PNG、GIF 动图或 MP4 视频，或选 **All three designs** 一次下载仅含三份所选格式文件的 ZIP。MP4 需要浏览器支持 H.264 编码。可选单人、双人、多设备和同鼠不同设置。分享卡不含原始文件，设备资料需主动勾选。
 
-点击 **Export raw ZIP** 可保存原始记录 `raw.csv`、摘要 `summary.json` 和可选补录模板 `metadata.csv`。程序不会上传数据。HTML 和原始数据 ZIP 都含采集记录，请仅通过私下渠道分享。
+点击 **Export raw ZIP** 可保存所选轮次的原始记录、分设备 CSV、评分和补录信息。程序不会上传数据。HTML 和原始数据 ZIP 都含采集记录，请仅通过私下渠道分享。
 
 参考分尚未校准，反映 Windows 观察到的运动表现。手速、设置和系统调度都会影响结果，无法据此推断硬件延迟、真实丢包、传感器精度或 DPI。
 
 ### 源码与许可
 
-Motion 源码位于 [main 分支](https://github.com/SvenKunkka/mousebench/tree/main)，本次正式版对应 [1.2 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.2)。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.2/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。
+Motion 源码位于 [main 分支](https://github.com/SvenKunkka/mousebench/tree/main)，本次正式版对应 [1.3 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.3)。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.3/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。

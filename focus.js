@@ -171,7 +171,7 @@ function refreshViewer() {
 }
 function metricPairs() {
   return [
-    ['Score', $('score').textContent],
+    ['Quality', $('score').textContent + ' · ' + r.Status + ' · ' + r.Confidence + ' · v3'],
     ['Sustained', $('hz').textContent + ' Hz'],
     ['Stability', $('stable').textContent],
     ['Samples', num(visible.length)],
@@ -377,7 +377,12 @@ function bindChart(cv) {
   heading.append(toolbar);
 }
 function viewerKeys(e) {
-  if (!active && !$('share').open && e.code === 'Space' && !e.target.matches('button,input,select,summary')) {
+  if (
+    !active &&
+    !$('share').open &&
+    e.code === 'Space' &&
+    !e.target.matches('button,input,select,summary')
+  ) {
     e.preventDefault();
     if (!e.repeat) $('play').click();
     return;
@@ -529,7 +534,7 @@ function plotImage() {
     c.font = bold + ' ' + size + 'px "Segoe UI", Arial, sans-serif';
     c.fillText(s, x, y, max);
   }
-  label('MouseBench   /   Motion 1.2', pad, 53, 22, colors.muted, 600);
+  label('MouseBench   /   Motion 1.3   /   ' + deviceName(r), pad, 53, 22, colors.muted, 600);
   const model = $('model').value.trim();
   if (model) {
     c.textAlign = 'right';
@@ -607,7 +612,7 @@ async function exportPlot() {
   button.disabled = true;
   put('imageState', 'Rendering…');
   try {
-    const name = 'MouseBench-' + designs[style] + '-' + active + '-' + $('ratio').value + '.png';
+    const name = fileBase() + '-' + designs[style] + '-' + active + '-' + $('ratio').value + '.png';
     const canvas = plotImage();
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error();

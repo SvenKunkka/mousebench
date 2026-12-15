@@ -18,23 +18,44 @@ jobs:
           cache: false
       - name: Compile English version information
         run: windres -F pe-x86-64 -i version.rc -O coff -o version_windows_amd64.syso
+      - run: node --test quality.test.cjs
       - run: go test -v ./...
       - run: go vet ./...
-      - run: go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-1.2-win-x64.exe .
+      - run: go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-1.3-win-x64.exe .
         env:
           CGO_ENABLED: '0'
       - name: Check native window startup and close without mouse input
         shell: pwsh
         run: |
-          $digest = (Get-FileHash .\MouseBench-Motion-1.2-win-x64.exe -Algorithm SHA256).Hash
+          $digest = (Get-FileHash .\MouseBench-Motion-1.3-win-x64.exe -Algorithm SHA256).Hash
           Write-Output "Windows x64 SHA256 $digest"
-          $version = (Get-Item .\MouseBench-Motion-1.2-win-x64.exe).VersionInfo
-          if ($version.ProductVersion -ne '1.2.0.0' -or $version.FileDescription -ne 'MouseBench Motion 1.2 for Windows') { throw "Version info mismatch" }
-          $app = Start-Process .\MouseBench-Motion-1.2-win-x64.exe -PassThru
+          $version = (Get-Item .\MouseBench-Motion-1.3-win-x64.exe).VersionInfo
+          if ($version.ProductVersion -ne '1.3.0.0' -or $version.FileDescription -ne 'MouseBench Motion 1.3 for Windows') { throw "Version info mismatch" }
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowInput {
+            [DllImport("user32.dll", EntryPoint="PostMessageW")]
+            public static extern bool Post(IntPtr window, uint message, IntPtr key, IntPtr arg);
+          }
+          '@
+          $app = Start-Process .\MouseBench-Motion-1.3-win-x64.exe -PassThru
           try {
             if (!$app.WaitForInputIdle(10000)) { throw "Startup timed out" }
             $app.Refresh()
-            if ($app.MainWindowTitle -ne "MouseBench Motion 1.2 for Windows") { throw "Window not found" }
+            if ($app.MainWindowTitle -ne "MouseBench Motion 1.3 for Windows") { throw "Window not found" }
+            # Exercise each native start path, then cancel without synthetic HID input.
+            $folder = Join-Path $env:USERPROFILE "Downloads/MouseBench"
+            foreach ($mode in @("Quick-Test", "Multi-Mouse-Test", "Benchmark")) {
+              $keyCode = [int][char]$mode[0]
+              foreach ($key in @($keyCode, 27)) {
+                if (![WindowInput]::Post($app.MainWindowHandle,256,$key,0)) { throw "Key dispatch failed" }
+                Start-Sleep -Milliseconds 300
+              }
+              $path = Get-ChildItem $folder -Filter "MouseBench-Motion-1.3-$mode-*.html" | Select-Object -First 1
+              if (!$path -or !(Select-String -Path $path.FullName -SimpleMatch '"Status":"Canceled."' -Quiet)) { throw "$mode did not save" }
+              Write-Output "$mode start and cancel verified"
+            }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000)) { throw "Close failed" }
             if ($app.ExitCode -ne 0) { throw "Unexpected exit" }
           } finally {
@@ -43,7 +64,7 @@ jobs:
       - name: Keep the tested executable for release verification
         uses: actions/upload-artifact@v4
         with:
-          name: MouseBench-Motion-1.2-win-x64
-          path: MouseBench-Motion-1.2-win-x64.exe
+          name: MouseBench-Motion-1.3-win-x64
+          path: MouseBench-Motion-1.3-win-x64.exe
           if-no-files-found: error
           retention-days: 1

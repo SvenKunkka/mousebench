@@ -2,16 +2,19 @@
 // Bins never create individual timestamps or contribute to the score.
 const tau = Math.PI * 2,
   reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const intensity = new Float64Array(Math.max(1, Math.ceil(duration * 100) + 1));
 const speedBin = (p) => Math.floor(p[0] / 1e7);
 const distance = (p) => Math.hypot(p[3], p[4]);
-for (const p of points) intensity[speedBin(p)] += distance(p);
-for (let i = 0; i < intensity.length; i++) {
-  const span = Math.min(0.01, duration - i / 100);
-  intensity[i] = span > 1e-9 ? intensity[i] / span : 0;
+let intensity, peakSpeed;
+function rebuildSpeed() {
+  intensity = new Float64Array(Math.max(1, Math.ceil(duration * 100) + 1));
+  for (const p of points) intensity[speedBin(p)] += distance(p);
+  for (let i = 0; i < intensity.length; i++) {
+    const span = Math.min(0.01, duration - i / 100);
+    intensity[i] = span > 1e-9 ? intensity[i] / span : 0;
+  }
+  peakSpeed = Math.max(0, ...intensity);
 }
-const peakSpeed = Math.max(0, ...intensity),
-  speedValue = (p) => intensity[speedBin(p)];
+const speedValue = (p) => intensity[speedBin(p)];
 const hues = ['#4479f7', '#25bedf', '#28d4a3', '#b1e655', '#ffe154', '#ff863a', '#fb4059'];
 const ramp = (v) => hues[Math.min(6, Math.floor(v * 7))];
 let artMode = 'speed',
@@ -602,9 +605,11 @@ function pauseReplay() {
   running = false;
   cancelAnimationFrame(playFrame);
   put('play', 'Play');
+  put('tPlay', 'Play');
 }
 function atTime(t) {
   player = t;
+  replayFleet(t);
   $('seek').value = t;
   put('clock', t.toFixed(5) + ' / ' + hi.toFixed(5) + ' s');
   const i = upper(visible, t) - 1,
@@ -612,7 +617,7 @@ function atTime(t) {
   if (t >= hi) {
     pauseReplay();
     clearHover();
-    put('live', scored ? 'Score ' + r.Preview + ' · ' + r.Confidence : 'Score withheld');
+    put('live', scored ? 'Quality ' + r.Quality.toFixed(2) + ' · ' + r.Confidence : 'Score withheld');
     return;
   }
   if (
@@ -695,7 +700,11 @@ function startLab() {
       pin(cursorPoint);
       return;
     }
-    if (artProjection && ['ArrowLeft', 'ArrowRight'].includes(e.key) && (artMode !== 'helix' || e.shiftKey)) {
+    if (
+      artProjection &&
+      ['ArrowLeft', 'ArrowRight'].includes(e.key) &&
+      (artMode !== 'helix' || e.shiftKey)
+    ) {
       e.preventDefault();
       const i = visible.indexOf(cursorPoint || nearest(visible, player));
       stepTo(visible[clamp(i + (e.key === 'ArrowLeft' ? -1 : 1), 0, visible.length - 1)], 'art');

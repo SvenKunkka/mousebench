@@ -27,28 +27,49 @@ var focusJS string
 var mediaJS string
 
 const columns = "seq,device,observed_ns,batch,batch_size,dx,dy,x,y,distance_counts,mouse_flags,buttons,raw_buttons,input,quality,interval_ns,phase,source"
-const metadata = "model,nominal_hz,dpi,connection,firmware,round\r\n,,,,,\r\n"
 
+//go:embed quality.js
+var qualityJS string
+
+//go:embed fleet.js
+var fleetJS string
+
+type result struct {
+	Application, Protocol, Mode, Status string
+	Device, Rows, ReadErrors            int
+	ElapsedNS                           int64
+	Identifiers                         map[int]string
+	Notices                             []string
+}
 type reportData struct {
 	Summary result
-	// Relative nanoseconds, cumulative X/Y, delta X/Y, observation
-	// interval (0 means unavailable), interruption marker.
-	Points [][7]int64
-	Export []byte
+	Export  []byte
 }
 
 func process(s *session) (reportData, error) {
-	d := reportData{Summary: analyze(s), Points: make([][7]int64, 0, len(s.events))}
-	r := &d.Summary
-	var raw bytes.Buffer
-	out := csv.NewWriter(&raw)
+	r := result{appTitle, protocol, s.mode, s.reason, s.id, len(s.events), s.errors, int64(s.elapsed), map[int]string{}, s.notices}
+	for _, dev := range s.tracks {
+		r.Identifiers[dev.id] = dev.tags
+	}
+	var d reportData
+	d.Summary = r
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	f, err := z.Create("raw.csv")
+	if err != nil {
+		return d, err
+	}
+	out := csv.NewWriter(f)
+	previous := map[int]*event{}
+	moves := map[int]*event{}
 	out.UseCRLF = true
 	out.Write(strings.Split(columns, ","))
-	var prev, lastMove *event
+
 	num := strconv.Itoa
 	integer := func(x int64) string { return strconv.FormatInt(x, 10) }
 	for i := range s.events {
 		e := &s.events[i]
+		prev, lastMove := previous[e.Device], moves[e.Device]
 		phase, source, kind, quality, delta := "measure", "direct", "motion", "", ""
 		flag := func(v string) {
 			if quality != "" {
@@ -79,14 +100,11 @@ func process(s *session) (reportData, error) {
 				kind = "button_or_wheel"
 			}
 		}
-		if e.usable(s.id) && phase == "measure" {
-			var gap, interval int64
+		if e.usable(e.Device) && phase == "measure" {
 			if lastMove != nil && e.At-lastMove.At >= 50*time.Millisecond {
-				gap = 1
 				if e.At-lastMove.At >= longGap {
 					flag("long_gap")
 				} else {
-					r.Gaps++
 					if e.Buffered || lastMove.Buffered || e.Size > 1 || lastMove.Size > 1 {
 						flag("possible_backlog")
 					} else {
@@ -94,41 +112,31 @@ func process(s *session) (reportData, error) {
 					}
 				}
 			}
-			if prev != nil && prev.At >= warmup && prev.usable(s.id) && prev.Batch != e.Batch && prev.Size == 1 && e.Size == 1 && !prev.Buffered && !e.Buffered && e.At > prev.At {
-				interval = int64(e.At - prev.At)
+			if prev != nil && prev.At >= warmup && prev.usable(e.Device) && prev.Batch != e.Batch && prev.Size == 1 && e.Size == 1 && !prev.Buffered && !e.Buffered && e.At > prev.At {
+				interval := int64(e.At - prev.At)
 				delta = integer(interval)
-				r.Intervals++
 			}
-			lastMove = e
-			d.Points = append(d.Points, [7]int64{int64(e.At - warmup), e.X, e.Y, int64(e.DX), int64(e.DY), interval, gap})
+			moves[e.Device] = e
 		} else {
 			flag("excluded")
 		}
-		prev = e
+		previous[e.Device] = e
 		out.Write([]string{num(i + 1), "D" + num(e.Device), integer(int64(e.At)), num(e.Batch), num(e.Size), num(int(e.DX)), num(int(e.DY)), integer(e.X), integer(e.Y), strconv.FormatFloat(e.Distance, 'f', -1, 64), num(int(e.Flags)), num(int(e.Buttons)), num(int(e.RawButtons)), kind, quality, delta, phase, source})
 	}
 	out.Flush()
 	if err := out.Error(); err != nil {
 		return d, err
 	}
-	r.assess()
 	summary, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return d, err
 	}
-	var buf bytes.Buffer
-	z := zip.NewWriter(&buf)
-	for _, file := range []struct {
-		name string
-		b    []byte
-	}{{"raw.csv", raw.Bytes()}, {"summary.json", summary}, {"metadata.csv", []byte(metadata)}} {
-		f, err := z.Create(file.name)
-		if err != nil {
-			return d, err
-		}
-		if _, err = f.Write(file.b); err != nil {
-			return d, err
-		}
+	f, err = z.Create("summary.json")
+	if err != nil {
+		return d, err
+	}
+	if _, err = f.Write(summary); err != nil {
+		return d, err
 	}
 	if err = z.Close(); err != nil {
 		return d, err
@@ -137,27 +145,31 @@ func process(s *session) (reportData, error) {
 	return d, nil
 }
 
-func reportHTML(d reportData) (string, error) {
+func reportHTML(d ...reportData) (string, error) {
 	j, err := json.Marshal(d)
 	if err != nil {
 		return "", err
 	}
-	page := strings.NewReplacer("__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
+	page := strings.NewReplacer("__MOTION_FLEET__", fleetJS, "__MOTION_QUALITY__", qualityJS, "__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS, "__MOTION_FOCUS__", focusJS).Replace(reportTemplate)
 	return strings.Replace(page, "__MOUSEBENCH_JSON__", string(j), 1), nil
 }
-func saveReport(dir string, s *session) (string, error) {
-	d, err := process(s)
-	if err != nil {
-		return "", err
+func saveReport(dir string, runs ...*session) (string, error) {
+	var data []reportData
+	for _, s := range runs {
+		d, err := process(s)
+		if err != nil {
+			return "", err
+		}
+		data = append(data, d)
 	}
-	page, err := reportHTML(d)
+	page, err := reportHTML(data...)
 	if err != nil {
 		return "", err
 	}
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.2-%s.html", time.Now().Format("20060102-150405.000000000")))
+	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.3-%s-%s.html", strings.ReplaceAll(runs[0].mode, " ", "-"), time.Now().Format("20060102-150405.000000000")))
 	f, err := os.CreateTemp(dir, ".mousebench-*")
 	if err != nil {
 		return "", err
