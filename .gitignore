@@ -1,4 +1,5 @@
-.build/
-.DS_Store
-*.app/
 *.exe
+*.zip
+/Downloads/
+/build/
+/version_windows_amd64.syso
