@@ -13,7 +13,7 @@ const (
 	window        = 200 * time.Millisecond
 	targetWindows = 40
 	deadline      = 15 * time.Second
-	appTitle      = "MouseBench Motion 1.0 for Windows"
+	appTitle      = "MouseBench Motion 1.1 for Windows"
 	complete      = "Complete"
 	timeout       = "Time limit reached. Keep moving and try again."
 )

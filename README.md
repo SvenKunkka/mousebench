@@ -1,4 +1,4 @@
-# MouseBench Motion 1.0 for Windows
+# MouseBench Motion 1.1 for Windows
 
 [English](#english) · [简体中文](#简体中文)
 
@@ -6,7 +6,7 @@
 
 MouseBench Motion measures mouse polling rate and motion stability on **Windows x64**. One click starts a short run. The interactive report opens locally and works offline.
 
-**[Download the portable EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.exe)** · [ZIP with English instructions](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.zip) · [SHA-256 checksums](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/SHA256SUMS.txt) · [Motion 1.0 release](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.0)
+**[Download the portable EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.1/MouseBench-Motion-1.1-win-x64.exe)** · [ZIP with English instructions](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.1/MouseBench-Motion-1.1-win-x64.zip) · [SHA-256 checksums](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.1/SHA256SUMS.txt) · [Motion 1.1 release](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.1)
 
 ### Run a test
 
@@ -16,7 +16,7 @@ MouseBench Motion measures mouse polling rate and motion stability on **Windows 
 
 ### Read the four charts
 
-All four charts open together. Hover to inspect a sample. Select a shorter time range and drag the slider to zoom and pan across all four charts.
+Switch between **A · Orbit** for the path, **B · Circuit** for telemetry and **C · Print** for a poster. Orbit opens first. All four charts open together. Hover to inspect a sample. Select a shorter time range and drag the slider to zoom and pan across all four charts.
 
 | Chart | What it shows |
 | --- | --- |
@@ -31,19 +31,21 @@ Confidence is independent of the score. One long gap lowers confidence. Repeated
 
 ### Export and privacy
 
-Choose **Export ZIP** to save `raw.csv`, `summary.json` and an optional `metadata.csv` template. The app uploads nothing. Both the HTML and ZIP contain the recording. Share them privately.
+Choose **Save share card** to preview three full-run designs. The picker always starts on Orbit, independently of the report theme. Download one 1440 × 1920 PNG, or select **All three designs** for one ZIP containing just the three images. Cards contain no raw files or device details.
+
+Choose **Export raw ZIP** to save `raw.csv`, `summary.json` and an optional `metadata.csv` template. The app uploads nothing. Both the HTML and raw ZIP contain the recording. Share them privately.
 
 The uncalibrated reference score reflects movement observed by Windows. Hand speed, settings and system scheduling affect the result. It cannot establish hardware latency, packet loss, sensor accuracy or DPI.
 
 ### Source and license
 
-Use the [main branch](https://github.com/SvenKunkka/mousebench/tree/main) for the Motion source and the [1.0 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0) for the exact release. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
+Use the [main branch](https://github.com/SvenKunkka/mousebench/tree/main) for the Motion source and the [1.1 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.1) for the exact release. See the [build instructions](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md), [English guide and scoring method](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.1/MOTION.md) and [MIT license](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE).
 
 ## 简体中文
 
 MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运动稳定性。单击即可开始，交互式报告在本机打开，支持离线查看。
 
-**[下载便携版 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.exe)** · [下载含英文说明的 ZIP](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.zip) · [SHA-256 校验文件](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/SHA256SUMS.txt) · [Motion 1.0 正式发布页](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.0)
+**[下载便携版 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.1/MouseBench-Motion-1.1-win-x64.exe)** · [下载含英文说明的 ZIP](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.1/MouseBench-Motion-1.1-win-x64.zip) · [SHA-256 校验文件](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.1/SHA256SUMS.txt) · [Motion 1.1 正式发布页](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.1)
 
 ### 快速测试
 
@@ -53,7 +55,7 @@ MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运
 
 ### 查看四张图表
 
-四张图默认展开。悬停可查看样本，选择较短的时间范围并拖动滑块，可联动缩放和平移四张图。
+顶部可切换 **A · Orbit** 黑白轨迹、**B · Circuit** 赛车遥测和 **C · Print** 朱红海报。默认打开 Orbit，四张图全部展开。悬停可查看样本，选择较短的时间范围并拖动滑块，可联动缩放和平移四张图。
 
 | 图表 | 显示内容 |
 | --- | --- |
@@ -68,10 +70,12 @@ MouseBench Motion 用于测试 **Windows x64** 电脑上的鼠标回报率和运
 
 ### 导出与隐私
 
-点击 **Export ZIP** 可保存原始记录 `raw.csv`、摘要 `summary.json` 和可选补录模板 `metadata.csv`。程序不会上传数据。HTML 和 ZIP 都含采集记录，请仅通过私下渠道分享。
+点击 **Save share card** 预览三款全程成绩卡。导出窗口每次默认选择 Orbit，独立于报告主题。可下载单张 1440 × 1920 PNG，或选 **All three designs** 一次下载仅含三张图片的 ZIP。分享卡不含原始文件和设备资料。
+
+点击 **Export raw ZIP** 可保存原始记录 `raw.csv`、摘要 `summary.json` 和可选补录模板 `metadata.csv`。程序不会上传数据。HTML 和原始数据 ZIP 都含采集记录，请仅通过私下渠道分享。
 
 参考分尚未校准，反映 Windows 观察到的运动表现。手速、设置和系统调度都会影响结果，无法据此推断硬件延迟、真实丢包、传感器精度或 DPI。
 
 ### 源码与许可
 
-Motion 源码位于 [main 分支](https://github.com/SvenKunkka/mousebench/tree/main)，本次正式版对应 [1.0 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0)。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.0/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。
+Motion 源码位于 [main 分支](https://github.com/SvenKunkka/mousebench/tree/main)，本次正式版对应 [1.1 标签](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.1)。另见[构建说明](https://github.com/SvenKunkka/mousebench/blob/main/BUILD.md)、[英文操作与评分说明](https://github.com/SvenKunkka/mousebench/blob/windows-motion-v1.1/MOTION.md)及 [MIT 许可](https://github.com/SvenKunkka/mousebench/blob/main/LICENSE)。

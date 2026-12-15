@@ -3,144 +3,239 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>MouseBench Motion 1.0 for Windows · Report</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1221;--panel:#111e32;--line:#293b53;--muted:#acbdd5;--ink:#f3f7ff;--cyan:#60e5dc;--violet:#b49aff;--red:#ff9280;--gold:#ffd38c}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{width:min(1220px,94%);margin:auto;padding:18px 0 40px}
-header,nav,.row,.tools,.brand,.legend,.line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-header,.row{justify-content:space-between}
-header{border-bottom:1px solid var(--line);padding-bottom:15px}
-.brand{font-size:21px;letter-spacing:-.6px;font-weight:650}
-small,p,label,footer,.legend,.readout{color:var(--muted);font-size:13px}
-small{font-weight:400;letter-spacing:0}
-button,select,input{font:inherit;max-width:100%;accent-color:var(--cyan)}
-button,select{cursor:pointer;border:1px solid #3d516f;background:#14243c;color:var(--ink);border-radius:7px;padding:7px 14px;font-size:14px}
-button:hover,summary:hover{color:var(--cyan);border-color:var(--cyan)}
-#download,button[aria-pressed=true]{background:var(--cyan);color:#08252e;border-color:transparent;font-weight:650}
-#download:hover{background:#91f6eb}
-h1,h2,h3,p{margin:0}
-h1{font-size:16px;font-weight:550}
-h2{font-size:18px;font-weight:600}
-h3{font-size:16px;margin-top:16px}
-.hero{display:grid;grid-template-columns:1.6fr repeat(4,1fr);align-items:center;gap:12px;padding:22px 4px 10px}
-.hero strong{font-size:clamp(28px,3vw,40px);line-height:1.25;font-weight:600;letter-spacing:-1px}
-.hero .score{font-size:clamp(54px,6vw,78px);color:var(--cyan);letter-spacing:-1.5px;line-height:1.08}
-#confidence{padding:3px 10px;color:var(--cyan);background:#163634;border-radius:6px;font-size:14px;letter-spacing:0;white-space:nowrap}
-#confidence.warn{color:var(--gold);background:#392e26}
-#reason{font-size:14px;color:var(--muted);margin:4px 4px 17px}
-#reason.warn,.gold{color:var(--gold)}
-.red{color:var(--red)}
-.cyan{color:var(--cyan)}
-.violet{color:var(--violet)}
-.panel{background:var(--panel);border:1px solid var(--line);padding:18px 21px;border-radius:14px;min-width:0}
-.group{display:flex;gap:3px;padding:3px;background:var(--bg);border-radius:8px}
-.group button{padding:4px 10px;border-color:transparent;background:transparent;color:var(--muted);font-size:13px}
-.group button[aria-pressed=true]{color:var(--cyan);background:#20394b}
-.legend{gap:14px}
-.legend span{white-space:nowrap}
-.tools{margin:12px 0 8px;gap:8px}
-#offset{flex:1;min-width:70px}
-#range{margin-left:auto}
-#action{color:var(--cyan);padding-top:10px}
-.plots{display:grid;grid-template-columns:2fr 3fr;gap:14px;margin:14px 0 20px}
-.plots .panel:first-child{grid-row:span 2}
-.chart{position:relative;margin-top:6px;touch-action:pan-y}
-canvas{display:block;width:100%;height:165px;cursor:crosshair}
-#rate{height:clamp(236px,31vh,355px)}
-#path{height:422px}
-.tip{pointer-events:none;position:absolute;z-index:2;white-space:pre-line;max-width:95%;padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.6;color:white;background:#071322f7;border:1px solid #61809c;box-shadow:0 4px 14px #03091355}
-.guide{position:absolute;pointer-events:none;top:12px;bottom:26px;border-left:1px dashed #eef6ff99}
-.marker{position:absolute;pointer-events:none;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--cyan);transform:translate(-50%,-50%)}
-#breaks{margin-top:10px;line-height:1.8}
-#breaks p{font-size:14px}
-#breaks b{color:var(--red)}
-#breaks span{color:var(--gold)}
-details{border-top:1px solid var(--line);padding:6px 0}
-summary{font-size:16px;font-weight:600;cursor:pointer;padding:8px 0}
-details p,footer{margin:9px 0;line-height:1.8}
-table{width:100%;border-collapse:collapse;text-align:right;background:var(--panel);font-size:14px}
-th,td{border-bottom:1px solid var(--line);padding:8px}
-th:first-child,td:first-child{text-align:left}
-th{font-weight:500;color:var(--muted)}
-@media(max-width:850px){
- .hero{grid-template-columns:repeat(4,1fr)}
- .hero>div:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
- .plots{grid-template-columns:1fr}
- #path{height:310px}
+<title>MouseBench Motion 1.1 for Windows · Report</title>
+<style>*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Inter","Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.A{--bg:#060607;--fg:#f9f9f9;--muted:#b2b2b8;--grid:#29292e;--a:#fafafa;--b:#b7bbc6;--hot:#fff;--faint:#777985;--plate:#111114;--radius:30px;--focus:#b9d6ff;color-scheme:dark}
+.B{--bg:#101418;--fg:#f8f9f9;--muted:#b2bec8;--grid:#323e45;--a:#d2fe31;--b:#58d7eb;--hot:#ff9266;--faint:#718692;--plate:#181e23;--radius:3px;--focus:#ffe15b;color-scheme:dark}
+.C{--bg:#fff9ed;--fg:#241b19;--muted:#69564e;--grid:#dbcec1;--a:#d93217;--b:#242027;--hot:#da341a;--faint:#9f8c7e;--plate:#f6edde;--radius:0;--focus:#2145cc;color-scheme:light}
+main{width:min(91%,1390px);margin:auto;padding-bottom:38px}
+button,select,input{max-width:100%;cursor:pointer;font:inherit;color:inherit;accent-color:var(--a)}
+button,select{border:1px solid var(--grid);padding:9px 16px;border-radius:var(--radius);font-size:14px;background:transparent;font-weight:600;white-space:nowrap}
+button:hover,select:hover{border-color:var(--fg)}button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}option{background:var(--bg);color:var(--fg)}
+header,.actions,.brand,.heading,.group,.meta,.tools,.picker,.trust,.directions,.directions button,#save{display:flex;align-items:center;gap:12px}
+header,.heading,.meta{justify-content:space-between}header{height:82px;border-bottom:1px solid var(--grid)}
+.brand{gap:9px}.brand strong{font-size:24px;letter-spacing:-1.3px;font-weight:750}.brand span{font-size:14px;color:var(--muted);padding-left:12px;margin-left:5px;border-left:1px solid var(--grid)}
+.actions{gap:8px}#retry{border-color:transparent}#save,#choose,button[aria-pressed=true]{color:var(--bg);background:var(--a);border-color:var(--a)}
+#save{gap:7px;padding-inline:20px}#save:hover,#choose:hover{filter:brightness(.88)}
+.directions{justify-content:center;gap:4px;padding:6px 0;background:#252529;color:#eee;border-bottom:1px solid #57575a}
+.directions button{padding:5px 18px;gap:9px;font-size:13px;justify-content:center;border-radius:6px;color:#eee;border:1px solid transparent}.directions button:hover{border-color:#aaa}
+.directions button[aria-pressed=true]{background:#fff;color:#161618;border-color:white}
+.directions b{font-weight:800}
+#action{font-size:14px;color:var(--fg);background:var(--plate);padding:12px 18px;border-left:3px solid var(--a);position:sticky;top:0;z-index:10;box-shadow:0 6px 18px #0002}
+h1,h2,h3,p{margin:0}h1,.stats span,small,.meta,.tools,.note,footer,#chosen,details p,#comparison{color:var(--muted)}
+h1{font-size:17px;font-weight:500;letter-spacing:-.35px}
+h2{font-size:21px;line-height:1.28;letter-spacing:-.7px;font-weight:650}
+i{font-size:.67em;font-weight:500;font-style:normal;color:var(--muted);letter-spacing:0}
+small,.meta,.tools,.note,footer,#comparison{font-size:13px}.meta,.tools{flex-wrap:wrap;gap:5px 13px}
+.canvasgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:stretch}
+.canvasgrid>*{min-width:0}
+.result{grid-area:res}.stats{grid-area:stats;display:grid;grid-template-columns:1fr 1fr;gap:19px 8px}
+.path{grid-area:path}.rate{grid-area:rate}.delta{grid-area:delta}.interval{grid-area:interval}
+.numeral{display:flex;align-items:baseline;gap:16px}.numeral strong{font-family:"Helvetica Neue",Arial,sans-serif;font-size:clamp(112px,10.8vw,178px);letter-spacing:-.075em;line-height:1;font-weight:500;margin-left:-.04em}
+.numeral span{color:var(--muted);font-size:18px;font-weight:500}
+.trust{font-size:14px;gap:18px;margin-top:9px}#confidence{display:flex;align-items:center;gap:7px;font-weight:600}#confidence::before{display:block;content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.duration{color:var(--muted);padding-left:18px;border-left:1px solid var(--grid)}
+.stats strong{display:block;font-size:clamp(24px,2.4vw,38px);line-height:1.2;font-weight:600;letter-spacing:-.05em}
+.stats b{font-weight:inherit}.stats i{font-size:14px}.stats span{display:block;font-size:14px;margin-bottom:4px}
+.block{display:flex;flex-direction:column;min-width:0;gap:11px}
+.heading{flex-wrap:wrap;gap:10px}.group{gap:3px}.group button{font-size:13px;padding:5px 12px;color:var(--muted);border-color:transparent}
+.group button:hover{border-color:var(--faint)}.group button[aria-pressed=true]{color:var(--bg)}
+.chart{position:relative;min-width:0;touch-action:pan-y;flex:1;min-height:240px}
+canvas{position:absolute;display:block;width:100%;height:100%;cursor:crosshair}
+.rate .chart{min-height:clamp(194px,23vh,280px)}
+.path .chart{min-height:260px}
+.tools{border-top:1px solid var(--grid);padding-top:10px}.tools select{font-size:13px;padding:6px 12px}
+#offset{flex:1;min-width:62px}#range{margin-left:auto}
+.tip,.guide,.marker{position:absolute;pointer-events:none}
+.tip{z-index:4;white-space:pre-line;max-width:96%;font-size:13px;font-weight:500;line-height:1.55;color:var(--bg);background:var(--fg);box-shadow:0 4px 15px #0003;padding:7px 11px;border-radius:5px}
+.guide{top:8px;bottom:25px;border-left:1px dashed var(--faint)}
+.marker{width:10px;height:10px;background:var(--fg);border:2px solid var(--bg);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px var(--fg)}
+.note{padding:21px 0;display:grid;gap:5px;border-top:1px solid var(--grid)}
+#reason{font-size:15px;color:var(--fg)}#compare,details,footer{border-top:1px solid var(--grid);padding:18px 0}
+.picker{flex-wrap:wrap;margin:14px 0;gap:8px 14px}#chosen{overflow-wrap:anywhere;font-size:14px}#clear{font-size:13px;padding:6px 13px}
+summary{cursor:pointer;font-size:17px;font-weight:600}details p{max-width:88ch;font-size:15px;margin:14px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}td,th{border-bottom:1px solid var(--grid);padding:9px 6px}td:first-child,th:first-child{text-align:left}h3{margin-top:22px}
+.A .canvasgrid{grid-template-areas:"res res res res path path path path path path path path" "stats stats stats stats path path path path path path path path" "rate rate rate rate rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta interval interval interval interval interval interval";column-gap:3%}
+.A .result{padding:34px 0 26px}.A .stats{padding-bottom:33px}.A .path{padding:33px 0 29px}
+.A .rate,.A .delta,.A .interval{border-top:1px solid var(--grid);padding:24px 0 25px}
+.A .group{background:var(--plate);border-radius:40px;padding:3px}
+.B main{width:min(95%,1480px)}.B header{height:72px;border:0}.B .brand strong,.B h2,.B .stats strong,.B .numeral strong{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:900;transform:skewX(-10deg);letter-spacing:-.055em}
+.B .logo{color:var(--a);transform:skew(-13deg)}.B .brand span{font-weight:bold;font-style:italic}
+.B .canvasgrid{gap:12px;grid-template-areas:"res res res rate rate rate rate rate rate rate rate rate" "stats stats stats rate rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta delta interval interval interval interval interval" "path path path path path path path path path path path path";margin-bottom:15px}
+.B .block,.B .stats{background:var(--plate);border:1px solid var(--grid);padding:20px}
+.B .result{padding:22px clamp(14px,1.6vw,27px) 24px;background:var(--a);color:#0e1514;position:relative;overflow:hidden;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+.B .result h1,.B .duration,.B .numeral span{color:#202821}.B .numeral{gap:8px}.B .numeral strong{font-size:clamp(68px,7.6vw,116px);letter-spacing:-.085em}
+.B .stripe{height:9px;position:absolute;right:0;bottom:0;width:70%;background:repeating-linear-gradient(-60deg,#101418 0 6px,transparent 6px 10px)}
+.B .duration{border-color:#667224}.B .trust{gap:10px;font-size:13px}.B .stats{align-items:center}.B .stats strong{font-size:clamp(23px,2.1vw,34px)}.B .stats i{font-size:12px;color:var(--muted)}
+.B .stats>div:first-child strong,.B .stats>div:nth-child(2) strong{color:var(--a)}
+.B h2{font-size:22px;margin-left:4px}.B .group button{border:1px solid var(--grid);font-style:italic}.B .group button[aria-pressed=true]{border-color:var(--a)}
+.B .rate .chart{min-height:270px}.B .path .chart{min-height:clamp(270px,29vw,420px)}
+.B .note{border-top:0}.B .chart{min-height:254px}
+.C main{width:min(92%,1390px)}
+.C header{height:86px;border-bottom:3px solid var(--fg)}
+.C .brand strong,.C h2{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:clamp(24px,2.5vw,38px);letter-spacing:-.06em}.C .logo{color:var(--a)}
+.C .canvasgrid{grid-template-areas:"path path path path path path path res res res res res" "stats stats stats rate rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta interval interval interval interval interval interval";margin-top:15px}
+.C .result,.C .path{background:var(--a);color:var(--bg);--muted:#fff4de;--grid:#ff896b}
+.C .result{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 10px 40px 0}
+.C .result h1{font-size:clamp(18px,1.9vw,29px);font-style:italic;font-family:Georgia,serif}
+.C .numeral{display:block;text-align:center;position:relative}.C .numeral strong{font:900 clamp(122px,18vw,275px)/.98 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.105em;margin-left:-.08em}
+.C .numeral span{display:none}.C .trust{font-size:16px}.C .path{padding:22px 0 25px 26px}.C .path h2{font-size:21px}
+.C .path .chart{min-height:clamp(212px,18vw,295px)}.C .path .tip{color:#241b19;background:#fff9ed}
+.C .stats{padding:24px 0;gap:10px;display:flex;flex-direction:column;justify-content:space-between;margin-right:13%}
+.C .stats strong{font-size:clamp(27px,2.8vw,42px);font-weight:750}.C .stats>div{border-bottom:1px solid var(--grid);padding-bottom:10px}.C .stats>div:last-child{border:0;padding:0}.C .stats span{margin:0}
+.C .rate{padding:24px 0}.C .delta,.C .interval{padding:24px 0;border-top:2px solid var(--fg)}.C .delta{padding-right:4%}.C .interval{padding-left:4%}
+.C .group button{border-color:var(--grid)}.C .group button[aria-pressed=true]{border-color:var(--a)}
+.C .rate .chart{min-height:225px}
+@media(max-width:1040px){
+.B .canvasgrid{grid-template-areas:"res res res res rate rate rate rate rate rate rate rate" "stats stats stats stats rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta interval interval interval interval interval interval" "path path path path path path path path path path path path"}.B .stats i{font-size:11px}
+.A .canvasgrid{column-gap:2%}.stats i{font-size:12px}.A .numeral strong{font-size:94px}.numeral span{font-size:14px}
+.B .block,.B .stats{padding:13px}.C .trust{font-size:14px}.C .group button,.group button{padding-inline:9px}
 }
-@media(max-width:600px){
- main{width:94%;padding-top:10px}
- .brand{font-size:18px;gap:6px}
- .brand small{display:block;font-size:11px;line-height:1.15}.brand{display:block}.brand svg{display:none}
- .hero>div:first-child{display:block}.hero .line{justify-content:space-between}
- .hero p{font-size:11px}
- .hero{grid-template-columns:1.15fr 1fr .85fr 1fr}
- .tools #range{font-size:11px}
- .tools:has(#offset:not([hidden])) #range{width:100%;text-align:right}
- table th{overflow-wrap:anywhere}
- header{padding-bottom:10px}
- .panel{padding:13px 10px}
- button,select{padding:6px 9px;font-size:13px}
- h2{font-size:16px}
- .hero{gap:10px 5px;padding:12px 2px 6px}
- .hero strong{font-size:clamp(19px,5.6vw,28px)}
- .hero .score{font-size:46px}
- .hero small{font-size:11px}
- .hero .line{gap:5px}
- #confidence{font-size:12px;padding:3px 6px}
- #reason{margin:3px 0 12px;font-size:13px}
- #rate{height:220px}
- .group button{font-size:12px;padding:4px 6px}
- .legend{gap:7px;font-size:12px}
- .tools{gap:5px}
- #range{font-size:12px}
- .plots{gap:10px}
- .row{gap:6px}
- table{font-size:11px}
- td,th{padding:7px 2px}
+@media(max-width:790px){
+main,.C main,.B main{width:92%}
+header,.C header,.B header{height:auto;min-height:66px;gap:7px;padding:12px 0;flex-wrap:wrap}
+.brand span{display:none}.brand strong,.C .brand strong{font-size:21px}.logo{width:32px;height:29px}.brand{gap:4px}
+.actions{gap:4px}button,#save{padding:8px 11px;font-size:13px}
+.A .canvasgrid,.B .canvasgrid,.C .canvasgrid{display:flex;flex-direction:column;gap:0}
+.result,.A .result,.B .result,.C .result{padding:20px 0 15px}
+.A .result,.B .result{display:grid;grid-template-columns:1fr auto;align-items:center}
+.A .result h1,.B .result h1{grid-column:span 2;font-size:15px}
+.A .numeral strong,.B .numeral strong{font-size:84px}.numeral{gap:8px}
+.A .trust,.B .trust{flex-direction:column;align-items:end;gap:2px;font-size:13px}.duration{border:none;padding:0}
+.A .stats,.B .stats,.C .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 0 16px;margin:0}
+.stats span,.C .stats span{font-size:12px;margin-bottom:3px}.stats strong,.B .stats strong,.C .stats strong{font-size:clamp(18px,4.9vw,29px)}
+.stats i,.B .stats i{font-size:11px}.C .stats>div{padding:0;border:none}
+.A .block,.C .block{padding:16px 0;gap:9px}.A .path{padding-top:12px}
+.B .block,.B .result,.B .stats{padding:14px}.B .block,.B .stats{margin-top:10px}
+.B .result{order:0}.B .stats{order:1}.B .rate{order:2}.B .delta{order:3}.B .path{order:4}.B .interval{order:5}
+.C .result{display:grid;grid-template-columns:1fr auto;align-items:center;padding:15px 16px 0}.C .result h1{grid-column:span 2;font-size:19px}.C .trust{flex-direction:column;align-items:end;gap:3px;margin:0;font-size:14px}
+.C .numeral{text-align:left}.C .numeral strong{font-size:clamp(88px,28vw,128px);margin-left:-.03em}
+.C .canvasgrid{margin-top:8px}.C .path{padding:0 14px 14px;gap:4px}.C .path .heading{display:none}.C .rate{border-top:2px solid var(--fg)}
+.C .path .chart,.A .path .chart,.B .path .chart{min-height:clamp(143px,38vw,260px)}
+.A .rate .chart,.B .rate .chart,.C .rate .chart{min-height:198px}
+.B .chart,.chart{min-height:230px}
+h2,.B h2{font-size:19px}.C h2{font-size:24px}.meta,small,.tools{font-size:12px}
+.group button{padding:6px 10px;font-size:12px}
+.note{padding:14px 0}summary{font-size:15px}details p{font-size:14px}th,td{padding:6px 2px;font-size:11px;overflow-wrap:anywhere}
 }
-@media(max-width:360px){.hero{grid-template-columns:repeat(2,1fr)}nav{gap:5px}button{padding:6px 7px}}
-@media(max-width:380px){.hero .line small{display:none}.hero strong{font-size:20px}.hero .score{font-size:40px}.brand svg{display:none}}
-</style></head>
-<body><main>
-<header><div class="brand"><svg width="31" height="24" viewBox="0 0 31 24" fill="none" aria-hidden="true"><path d="M1 15H6L10 4L15 21L20 8L23 15H30" stroke="#60e5dc" stroke-width="3" stroke-linejoin="round"/></svg>MouseBench <small>Motion 1.0 for Windows</small></div>
-<nav><button id="retry" aria-controls="action">Retest</button><button id="download">Export ZIP</button></nav></header>
+@media(max-width:560px){
+header{display:grid;grid-template-columns:1fr auto}.actions{display:contents}#save{grid-row:1;grid-column:2}
+#retry,#download{grid-row:2;padding:3px 8px;font-size:12px;justify-self:start}#download{justify-self:end}
+#retry{padding-left:0}#download{border-color:transparent;padding-right:0}
+.directions button{font-size:12px;padding:5px 10px;gap:6px}
+.B .stats i,.stats i{display:block;font-size:11px;margin-top:3px}
+.stats strong{min-height:39px}
+.heading{gap:6px}.rate .group{width:100%}.group button{flex:1;padding-inline:4px}
+#offset:not([hidden])~#range{width:100%;text-align:right}.meta{font-size:11.5px}
+.B .trust,.A .trust,.C .trust{font-size:12px}
+.A .numeral strong,.B .numeral strong{font-size:clamp(60px,18.7vw,94px)}
+.A .numeral span,.B .numeral span{font-size:12px}
+.C .stats,.A .stats{padding:10px 0}.A .result{padding-top:15px;padding-bottom:8px}
+}
+@media(max-width:375px){.logo{width:24px}.brand strong,.C .brand strong{font-size:17px}#save{font-size:12px;padding:8px}.numeral span{display:none}.stats span,.C .stats span{font-size:11px}#confidence{gap:4px}.B .stats{padding:10px}.B .block{padding:10px}}
+.A .numeral strong{letter-spacing:-.045em}
+.B .numeral strong{letter-spacing:-.045em}
+.C .numeral strong{letter-spacing:-.026em}
+.C .path .marker{border-color:var(--fg);background:var(--bg)}
+.stats i{padding-left:2px}
+@media(max-width:790px){
+.C .result{order:0}.C .path{order:1}.C .stats{order:2}.C .rate{order:3}.C .delta{order:4}.C .interval{order:5}
+.C .path .heading{display:flex}.C .path h2{font-size:17px}
+.stats i{padding-left:0}
+}
+@media(max-width:560px){
+.C .path{padding-top:6px}.C .path .heading{display:none}
+.C .path .chart,.A .path .chart{min-height:clamp(124px,37vw,192px)}
+}
+
+@media(min-width:1041px) and (max-width:1230px){.B .numeral strong{font-size:6.6vw}.B .numeral span{font-size:14px}.B .stats{padding:16px 12px}}
+.B #compare h2{width:fit-content}
+.B .brand{padding-right:5px}
+#action{position:static}
+@media(max-width:560px){.picker{display:grid;grid-template-columns:auto 1fr auto;gap:10px}#chosen{font-size:12px}}
+#warning{grid-column:1/-1;font-weight:600;font-size:14px;margin-top:10px}
+#gapKey,#shortKey,#breaks{font-size:13px;color:var(--fg)}
+#breaks b{color:var(--a)}
+#chosen{unicode-bidi:plaintext}
+#share{margin:auto;width:min(890px,95vw);max-width:none;max-height:94dvh;color:var(--fg);background:var(--bg);border:1px solid var(--grid);border-radius:15px;padding:clamp(14px,3vw,30px);box-shadow:0 12px 72px #0005}
+#share::backdrop{background:#050508c9;backdrop-filter:blur(7px)}
+#share h2{font-size:28px;margin-bottom:4px}
+#share-desc,#failure{font-size:14px;color:var(--muted);margin-bottom:18px}
+#choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;border:0;padding:0;gap:14px;margin:0}
+#choices legend{font-size:16px;font-weight:600;padding:0;margin:0 0 12px}
+#choices label{cursor:pointer;padding:5px;border:2px solid var(--grid);border-radius:9px;min-width:0}
+#choices label:hover{border-color:var(--muted)}
+#choices label:has(:checked){border-color:var(--a);background:var(--plate)}
+#choices label:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+#choices canvas{position:static;width:100%;height:auto;aspect-ratio:3/4;cursor:pointer;border-radius:3px}
+#choices span,#choices .all,.saveActions{display:flex;align-items:center;gap:9px;font-weight:600}
+#choices span{padding:12px 5px 7px}
+#choices .all{grid-column:1/-1;padding:14px 10px}
+#choices small{margin-left:auto;font-weight:400}
+#choices input{margin:0;flex-shrink:0;width:17px;height:17px}
+.saveActions{justify-content:flex-end;margin-top:18px}
+#confirm{color:var(--bg);background:var(--a);border-color:var(--a);padding-inline:24px}
+button:disabled,#choices:disabled{opacity:.6;cursor:wait}
+#failure{color:var(--fg);padding:10px;border-left:3px solid var(--a);margin:14px 0 0}
+@media(max-width:580px){
+ #choices{gap:7px}#choices label{padding:2px}#choices span{font-size:12px;gap:4px;flex-direction:column-reverse;padding:7px 0}
+ #choices .all{padding:12px 6px;font-size:13px;gap:6px;flex-wrap:wrap}#choices small{font-size:11px}
+ #share h2{font-size:23px}#share-desc{font-size:13px;margin-bottom:12px}
+ .saveActions button{flex:1;padding:12px 4px}
+}
+@media(max-height:600px){#share{width:min(620px,95vw)}#choices canvas{width:auto;height:30vh;max-width:100%;object-fit:contain;margin:auto}}
+.numeral.wide span{display:none}
+.C .numeral.wide strong{font-size:clamp(100px,14vw,215px)}
+@media(min-width:791px){.B .numeral.wide strong{font-size:min(6.7vw,103px)}}
+@media(max-width:790px){.C .numeral.wide strong{font-size:21vw}.B .numeral.wide strong{font-size:min(15vw,84px)}}
+@media(min-width:791px) and (max-width:1250px){.B .trust,.B .duration{gap:5px;font-size:12px}.B .duration{padding-left:6px}}
+</style></head><body class="A">
+<nav class="directions" aria-label="Report design"><button data-design="A"><b>A</b><span>Orbit</span></button><button data-design="B"><b>B</b><span>Circuit</span></button><button data-design="C"><b>C</b><span>Print</span></button></nav>
+<main>
+<header><div class="brand"><svg class="logo" width="44" height="36" viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8"><ellipse cx="14" cy="18" rx="8" ry="16" transform="rotate(34 14 18)"/><ellipse cx="22" cy="18" rx="8" ry="16" transform="rotate(34 22 18)"/><ellipse cx="30" cy="18" rx="8" ry="16" transform="rotate(34 30 18)"/></svg><strong>MouseBench</strong><span>Motion 1.1</span></div>
+<nav class="actions"><button id="retry">Retest</button><button id="download">Export raw ZIP</button><button id="save" aria-haspopup="dialog" aria-controls="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Save share card</button></nav></header>
 <noscript>Open this report in a current version of Edge or Chrome with JavaScript enabled.</noscript>
 <p id="action" role="status" hidden></p>
-<div class="hero">
-<div><h1>Continuous motion score</h1><div class="line"><strong class="score" id="score">—</strong><span id="confidence"></span></div></div>
-<div><p>Sustained Hz</p><strong id="hz">—</strong></div>
-<div><p>Stability</p><strong id="stable">—</strong></div>
-<div><p>P5 <small>Hz</small></p><strong id="p5">—</strong></div>
-<div><p>Full mean <small>Hz</small></p><strong id="full">—</strong></div>
+<div class="canvasgrid">
+<section class="result">
+<h1>Continuous motion score</h1>
+<div class="numeral"><strong id="score"></strong><span>/ 1000</span></div>
+<div class="trust"><span id="confidence"></span><span class="duration">—</span></div>
+<p id="warning" hidden></p><div class="stripe" aria-hidden="true"></div>
+</section>
+<div class="stats">
+<div><span>Sustained</span><strong><b id="hz">—</b><i> Hz</i></strong></div>
+<div><span>Stability</span><strong id="stable">—</strong></div>
+<div><span>P5 rate</span><strong><b id="p5">—</b><i> Hz</i></strong></div>
+<div><span>Full mean</span><strong><b id="full">—</b><i> Hz</i></strong></div>
 </div>
-<p id="reason"></p>
-<section class="panel">
-<div class="row"><div class="line"><h2>Motion report rate</h2><small>Hz</small></div>
-<div class="group" id="scale" aria-label="Rate window"></div></div>
-<div class="chart"><canvas id="rate" aria-label="Motion report rate with breaks at long gaps"></canvas></div>
-<div class="row"><div class="legend"><span class="cyan">━ Report rate</span><span class="red" id="gapKey">▥ Long gap</span><span class="gold" id="shortKey">● Short gap</span></div>
-<small id="kept"></small></div>
-<div class="tools">
-<select id="zoom" aria-label="Time range for all four charts"><option value="0">Full run</option><option value="2">2 s</option><option value="0.5">0.5 s</option><option value="0.1">0.1 s</option></select>
+<section class="path block"><div class="heading"><h2>Motion path</h2><small>Equal X / Y scale</small></div>
+<div class="chart"><canvas id="path" aria-label="Equal-scale trajectory in device counts" tabindex="0"></canvas></div>
+<div class="meta"><span>○ Start &nbsp;&nbsp; ◆ End</span><span id="extent"></span></div></section>
+<section class="rate block">
+<div class="heading"><h2>Report rate <i>Hz</i></h2><div class="group" id="scale" aria-label="Rate window"></div></div>
+<div class="chart"><canvas id="rate" aria-label="Report rate in Hz, cropped vertical range" tabindex="0"></canvas></div>
+<div class="meta"><span id="kept"></span><span id="limits"></span></div>
+<div class="tools"><select id="zoom" aria-label="Time range for all four charts"><option value="0">Full run</option><option value="2">2 s</option><option value="0.5">0.5 s</option><option value="0.1">0.1 s</option></select>
 <input id="offset" type="range" aria-label="Pan time range" min="0" max="1000" value="0" hidden>
 <small id="range"></small></div>
-<div id="breaks"></div>
-<p id="coverage"></p>
+
+<p id="gapKey" hidden>Hatched areas mark long gaps. Windows overlapping a gap are omitted.</p><p id="shortKey" hidden>Dots mark shorter gaps included in the statistics.</p>
 </section>
-<div class="plots">
-<section class="panel"><div class="row"><h2>Motion path</h2><small>Equal scale · counts</small></div>
-<div class="chart"><canvas id="path" aria-label="Cumulative motion with equal axis scales"></canvas></div>
-<div class="row"><div class="legend"><span class="cyan">● Start</span><span class="violet">◆ End</span></div><small id="extent"></small></div></section>
-<section class="panel"><div class="row"><h2>Per-event movement</h2><div class="legend"><span class="cyan">━ ΔX</span><span class="violet">━ ΔY</span>counts</div></div>
-<div class="chart"><canvas id="delta" aria-label="Relative X and Y movement per event"></canvas></div>
-<p>Symmetric nonlinear scale. Zoom in to inspect individual events.</p></section>
-<section class="panel"><div class="row"><h2>Observed intervals</h2><small id="available"></small></div>
-<div class="chart"><canvas id="interval" aria-label="Time between individually read motion events"></canvas></div>
-<p>Log scale in milliseconds. Batched and unknown intervals are blank. Hardware latency cannot be inferred.</p></section>
+<section class="delta block"><div class="heading"><h2>Movement <i>counts / event</i></h2><small>Shared time axis</small></div>
+<div class="chart"><canvas id="delta" aria-label="Horizontal and vertical displacement on separate tracks" tabindex="0"></canvas></div>
+<div class="meta"><span>Symmetric asinh scale</span><span id="movement"></span></div></section>
+<section class="interval block"><div class="heading"><h2>Intervals <i>ms</i></h2><small id="available"></small></div>
+<div class="chart"><canvas id="interval" aria-label="Log interval scatterplot and histogram of individual observations" tabindex="0"></canvas></div>
+<div class="meta"><span id="spread"></span><span id="tail"></span></div></section>
 </div>
+<div class="note"><p id="reason"></p><p id="coverage"></p><div id="breaks"></div><p>Only individually timed reports appear in the interval chart. Blank intervals are unknown. The log scale and side histogram show the spread. Highlighted points above 1 ms are visual markers only.</p></div>
+<section id="compare"><h2>Compare another report</h2>
+<div class="picker"><button id="choose" aria-controls="other" aria-describedby="chosen comparison">Choose report</button><span id="chosen" role="status">No report selected</span><button id="clear" aria-label="Clear selected report">Reset</button></div>
+<input type="file" id="other" accept=".html" hidden aria-label="Choose an offline MB-MOTION-v2 report">
+<p id="comparison" role="status">Choose a local MB-MOTION-v2 HTML file from a comparable run. Files stay on this device.</p>
+</section>
 <details id="detail"><summary>Capture details and window statistics</summary>
 <p id="counts"></p><p id="quality"></p>
 <table><thead><tr><th>Bin<br>ms</th><th>Kept / all</th><th>Mean<br>Hz</th><th>Median<br>Hz</th><th>P5<br>Hz</th><th>MAD<br>Hz</th><th>Dip<br>ms</th></tr></thead><tbody id="scales"></tbody></table>
@@ -153,255 +248,1149 @@ th{font-weight:500;color:var(--muted)}
 <p>The primary window is 200 ms if the median of retained 200 ms windows is below 400 Hz. Otherwise it is 50 ms. Changing the chart scale leaves the score unchanged. Sustained Hz is the mean of retained primary windows. P5 is their fifth percentile. Stability is the share of positive rates within 10% of a positive median, with a minimum tolerance of one report. Consistency uses the same rule on retained one-second windows.</p>
 <p>The uncalibrated reference score adds four terms, then rounds once. Each multiplier is limited to the range from zero to one. Rate contributes 400 × [log₂(sustained Hz / 125) / 6], stability 300 × stability, low-end performance 200 × [P5 / max(1, median Hz)] and consistency 100 × consistency.</p>
 <p>Confidence is independent of the score. A single long gap lowers confidence without a second penalty once motion time is complete. Low confidence hides the score. This includes repeated long gaps, under eight seconds of active motion, under 75% primary coverage, fewer than six retained one-second windows, read errors or multiple mice. Hand movement, settings and system scheduling affect results. The measurements cannot establish hardware latency, packet loss or DPI.</p></details>
-<details id="compare"><summary>Compare another report</summary>
-<label>Choose a local MB-MOTION-v2 report <input type="file" id="other" accept=".html"></label>
-<p id="comparison" role="status">Use the same PC, connection and motion conditions. Reports with low confidence or a different protocol cannot be compared.</p></details>
-<footer>MouseBench Motion 1.0 for Windows · MB-MOTION-v2 · Offline report. Open in a current version of Edge or Chrome. This file contains the full recording. Share it only with trusted recipients.</footer>
+
+<footer>MouseBench Motion 1.1 for Windows · MB-MOTION-v2 · Offline report. Use Edge or Chrome. This HTML and the raw ZIP include the full recording. Share the PNG or the three-card ZIP for a visual summary only.</footer>
 </main>
+<dialog id="share" aria-labelledby="share-title" aria-describedby="share-desc">
+ <h2 id="share-title">Save share card</h2>
+ <p id="share-desc">Full run · 1440 × 1920 PNG · No raw recording or device details</p>
+ <fieldset id="choices">
+  <legend>Choose a design</legend>
+  <label><canvas class="A" aria-hidden="true"></canvas><span><input type="radio" name="design" value="A" checked> A · Orbit</span></label>
+  <label><canvas class="B" aria-hidden="true"></canvas><span><input type="radio" name="design" value="B"> B · Circuit</span></label>
+  <label><canvas class="C" aria-hidden="true"></canvas><span><input type="radio" name="design" value="C"> C · Print</span></label>
+  <label class="all"><input type="radio" name="design" value="all"> All three designs <small>3 PNGs in one ZIP</small></label>
+ </fieldset>
+ <p role="alert" id="failure" hidden></p>
+ <div class="saveActions"><button id="cancel">Cancel</button><button id="confirm">Download PNG</button></div>
+</dialog>
 <script type="application/json" id="data">__MOUSEBENCH_JSON__</script>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent),r=data.Summary,points=data.Points;
-const fmt=Math.round,pct=x=>Number((100*x).toFixed(1))+'%',put=(id,s)=>$(id).textContent=s;
-const duration=Math.max(0,r.ElapsedNS/1e9-1),main=r.Scales.find(a=>a.MS===r.MainMS);
-const gaps=(r.Interruptions||[]).map(g=>[g.StartNS/1e9,g.EndNS/1e9]);
-const short=[];
-for(let i=1;i<points.length;i++){
- const a=points[i-1][0],b=points[i][0];
- if(b-a>=5e7&&b-a<3e8)short.push([a/1e9,b/1e9]);
+const $ = (id) => document.getElementById(id),
+  data = JSON.parse($('data').textContent),
+  r = data.Summary,
+  points = data.Points;
+const fmt = Math.round,
+  pct = (x) => Number((100 * x).toFixed(1)) + '%',
+  put = (id, s) => ($(id).textContent = s);
+const duration = Math.max(0, r.ElapsedNS / 1e9 - 1),
+  main = r.Scales.find((a) => a.MS === r.MainMS);
+const gaps = (r.Interruptions || []).map((g) => [g.StartNS / 1e9, g.EndNS / 1e9]);
+const short = [];
+for (let i = 1; i < points.length; i++) {
+  const a = points[i - 1][0],
+    b = points[i][0];
+  if (b - a >= 5e7 && b - a < 3e8) short.push([a / 1e9, b / 1e9]);
 }
-put('score',r.Preview??'—');put('confidence',r.Confidence+' confidence');
-for(const id of ['confidence','reason'])$(id).classList.toggle('warn',r.Confidence!=='High');
-if(main.Kept&&r.Motion){put('hz',fmt(r.Hz));put('stable',pct(r.Stability));put('p5',fmt(r.P5))}
-if(duration)put('full',fmt(r.FullHz));
-put('reason',(r.Replay?'Recording replay · ':'')+(r.Preview==null?'Score withheld · ':'Uncalibrated reference score · ')+r.Reasons.join(' '));
-put('coverage',duration.toFixed(1)+' s measured · '+(r.Active/5).toFixed(1)+' s active · '+pct(r.Coverage)+' coverage ('+main.Kept+' of '+main.Rates.length+' primary windows at '+main.MS+' ms)');
-$('gapKey').hidden=!gaps.length;$('shortKey').hidden=!short.length;
-for(const [list,long] of [[gaps,true],[short,false]]){
- for(const [a,b] of list.slice(0,long?list.length:4)){
-  const p=document.createElement('p'),title=document.createElement(long?'b':'span');
-  title.textContent=(long?'Long gap ':'Short gap ')+Number(((b-a)*1000).toFixed(2))+' ms  ';
-  p.append(title,a.toFixed(4)+' – '+b.toFixed(4)+' s. '+(long?'Cause unknown. Overlapping windows are excluded from the score.':'Included in the statistics.'));
-  $('breaks').append(p);
- }
+const hasMetrics = main.Kept > 0 && r.Motion > 0 && points.length > 0;
+const scored = hasMetrics && Number.isFinite(r.Preview) && ['High', 'Medium'].includes(r.Confidence);
+if (!scored || r.Confidence !== 'High') {
+  $('warning').hidden = false;
+  put('warning', scored ? 'Reference only. Repeat to confirm.' : 'Score withheld. Repeat the test.');
 }
-if(short.length>4)$('breaks').append((short.length-4)+' more short gaps are listed in the raw data.');
-put('counts',r.Rows+' raw events including warm-up. After warm-up, device D'+r.Device+' recorded '+r.Motion+' motion events and '+r.Zero+' stationary events. Other devices contributed '+r.Other+' events. Absolute or unidentified events totaled '+r.Excluded+'.');
-put('quality',r.Reasons.join(' ')+' Batched events accounted for '+pct(r.BatchRatio)+' of motion reports. There were '+r.Buffered+' queued events, '+r.Intervals+' usable intervals, '+r.Gaps+' short gaps (50 to under 300 ms) and '+r.ReadErrors+' read errors. One-second consistency was '+pct(r.Consistency)+'.');
-function row(id,values){const line=$(id).insertRow();for(const v of values)line.insertCell().textContent=v}
-for(const a of r.Scales)row('scales',[a.MS,a.Kept+' / '+a.Rates.length,...(a.Kept?[fmt(a.Mean),fmt(a.Median),fmt(a.P5),fmt(a.MAD),a.LongestLowMS]:['—','—','—','—','—'])]);
-r.Intensity.forEach((a,i)=>row('intensity',[['Low','Medium','High'][i],a.Windows,...[a.Distance,a.Reports].map(n=>a.Windows?fmt(n*5/a.Windows):'—')]));
-function statusLine(s){$('action').hidden=false;put('action',s)}
-$('download').onclick=()=>{
- const a=document.createElement('a'), bytes=Uint8Array.from(atob(data.Export),c=>c.charCodeAt(0));
- a.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));a.download='MouseBench-motion-v2.zip';a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),30000);
- statusLine('Check your downloads for a ZIP containing raw.csv, summary.json and the optional metadata.csv template. Nothing is uploaded.');
-};
-$('retry').onclick=()=>{statusLine('Return to MouseBench Motion and click once to start another run. If the app is closed, reopen the EXE. This offline report cannot start a capture.')};
-$('other').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;
- try{
-  const text=await file.text(),tag='<script type="application/json" id="data">',i=text.indexOf(tag);
-  if(i<0)throw Error();
-  const b=JSON.parse(text.slice(i+tag.length,text.indexOf('</scr'+'ipt>',i))).Summary;
-  if(b.Protocol!==r.Protocol || ![b.Hz,b.P5,b.Stability,b.MainMS].every(Number.isFinite))throw Error();
-  // Older reports used localized confidence values with the same protocol.
-  const level=x=>({'\u9ad8':'High','\u4e2d':'Medium','\u4f4e':'Low'}[x.Confidence]||x.Confidence);
-  if([b,r].some(a=>!['High','Medium'].includes(level(a))))return put('comparison','Low confidence. Repeat the test before comparing.');
-  if(![r.Preview,b.Preview].every(Number.isFinite))throw Error();
-  put('comparison',([r,b].some(a=>level(a)==='Medium')?'Medium confidence. Repeat for confirmation. ':'')+'Current / other report · Score '+r.Preview+' / '+b.Preview+' · Sustained '+fmt(r.Hz)+' / '+fmt(b.Hz)+' Hz · Stability '+pct(r.Stability)+' / '+pct(b.Stability)+' · P5 '+fmt(r.P5)+' / '+fmt(b.P5)+' Hz · Primary windows '+r.MainMS+' / '+b.MainMS+' ms');
- }catch{put('comparison','Cannot compare. Select a complete MB-MOTION-v2 HTML report.')}
-};
-const turquoise='#60e5dc',violet='#b49aff',coral='#ff9280',gold='#ffd38c',grid='#2a3c55',muted='#adbed5';
-const ids=['rate','path','delta','interval'];
-let scale=main,lo,hi,visible,valid;
-for(const a of r.Scales){
- const button=document.createElement('button');button.textContent=a.MS+' ms';
- button.onclick=()=>{scale=a;render()};$('scale').append(button);
-}
-for(const id of ids){
- const canvas=$(id);
- for(const name of ['tip','guide','marker']){
-  const el=document.createElement('div');el.className=name;el.hidden=true;canvas.parentElement.append(el);
- }
- canvas.onpointerleave=()=>hide(canvas);
-}
-function hide(canvas){
- for(const el of canvas.parentElement.children)if(el!==canvas)el.hidden=true;
-}
-function tip(canvas,x,y,text,mark=false){
- const [el,guide,marker]=canvas.parentElement.querySelectorAll('div');
- el.textContent=text;el.hidden=false;
- el.style.left=Math.max(0,Math.min(x+12,canvas.clientWidth-el.offsetWidth))+'px';
- el.style.top=Math.max(0,Math.min(y-52,canvas.clientHeight-el.offsetHeight))+'px';
- guide.hidden=mark;guide.style.left=x+'px';
- marker.hidden=!mark;marker.style.left=x+'px';marker.style.top=y+'px';
-}
-function frame(id){
- const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio||1);
- hide(canvas);canvas.onpointermove=null;
- canvas.width=w*d;canvas.height=h*d;
- const c=canvas.getContext('2d');c.scale(d,d);c.font='12px Segoe UI, sans-serif';c.lineJoin='round';
- const l=id==='path'?12:45,u=id==='rate'?27:12,b=h-25,e=w-9,W=e-l,H=b-u;
- const X=t=>l+(t-lo)*W/(hi-lo);
- function line(x1,y1,x2,y2,color=grid){
-  c.strokeStyle=color;c.lineWidth=1;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
- }
- function label(text,x,y,color=muted,align='center'){c.fillStyle=color;c.textAlign=align;c.fillText(text,x,y)}
- function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
- function axes(ticks,Y){
-  const n=w>750?8:4;
-  for(let i=0;i<=n;i++){
-   const t=lo+(hi-lo)*i/n,x=X(t);
-   line(x,u,x,b);
-   label(Number(t.toFixed(hi-lo<1?3:2))+' s',x,h-5,muted,i===n?'right':i?'center':'left');
+put('score', scored ? r.Preview : '—');
+put('confidence', r.Confidence + ' confidence');
+for (const id of ['confidence', 'reason']) $(id).classList.toggle('warn', r.Confidence !== 'High');
+
+put(
+  'reason',
+  (r.Replay ? 'Replay · ' : '') +
+    (!scored ? 'Score withheld · ' : 'Uncalibrated reference · ') +
+    r.Reasons.join(' '),
+);
+put(
+  'coverage',
+  duration.toFixed(1) +
+    ' s measured · ' +
+    (r.Active / 5).toFixed(1) +
+    ' s active · ' +
+    pct(r.Coverage) +
+    ' coverage (' +
+    main.Kept +
+    ' of ' +
+    main.Rates.length +
+    ' primary windows at ' +
+    main.MS +
+    ' ms)',
+);
+$('gapKey').hidden = !gaps.length;
+$('shortKey').hidden = !short.length;
+for (const [list, long] of [
+  [gaps, true],
+  [short, false],
+]) {
+  for (const [a, b] of list.slice(0, long ? list.length : 4)) {
+    const p = document.createElement('p'),
+      title = document.createElement(long ? 'b' : 'span');
+    title.textContent = (long ? 'Long gap ' : 'Short gap ') + Number(((b - a) * 1000).toFixed(2)) + ' ms  ';
+    p.append(
+      title,
+      a.toFixed(4) +
+        ' – ' +
+        b.toFixed(4) +
+        ' s. ' +
+        (long
+          ? 'Cause unknown. Overlapping windows are excluded from the score.'
+          : 'Included in the statistics.'),
+    );
+    $('breaks').append(p);
   }
-  for(const v of ticks){line(l,Y(v),e,Y(v),v===0?'#455b77':grid);label(v,l-7,Y(v)+4,muted,'right')}
-  for(const [a,z] of gaps){
-   if(a>=hi||z<=lo)continue;
-   const x1=X(Math.max(a,lo)),x2=X(Math.min(z,hi));
-   c.save();c.beginPath();c.rect(x1,u,x2-x1,H);c.clip();c.fillStyle='#ff80681a';c.fillRect(x1,u,x2-x1,H);
-   for(let xx=x1-H;xx<x2;xx+=9)line(xx,b,xx+H,u,'#ff928033');
-   c.restore();
-   line(x1,u,x1,b,coral);line(x2,u,x2,b,coral);
-   if(id==='rate')label('Gap '+fmt((z-a)*1000)+' ms',Math.max(l+36,Math.min(e-42,(x1+x2)/2)),14,coral);
+}
+if (short.length > 4) $('breaks').append(short.length - 4 + ' more short gaps are listed in the raw data.');
+put(
+  'counts',
+  r.Rows +
+    ' raw events including warm-up. After warm-up, device D' +
+    r.Device +
+    ' recorded ' +
+    r.Motion +
+    ' motion events and ' +
+    r.Zero +
+    ' stationary events. Other devices contributed ' +
+    r.Other +
+    ' events. Absolute or unidentified events totaled ' +
+    r.Excluded +
+    '.',
+);
+put(
+  'quality',
+  r.Reasons.join(' ') +
+    ' Batched events accounted for ' +
+    pct(r.BatchRatio) +
+    ' of motion reports. There were ' +
+    r.Buffered +
+    ' queued events, ' +
+    r.Intervals +
+    ' usable intervals, ' +
+    r.Gaps +
+    ' short gaps (50 to under 300 ms) and ' +
+    r.ReadErrors +
+    ' read errors. One-second consistency was ' +
+    pct(r.Consistency) +
+    '.',
+);
+function row(id, values) {
+  const line = $(id).insertRow();
+  for (const v of values) line.insertCell().textContent = v;
+}
+for (const a of r.Scales)
+  row('scales', [
+    a.MS,
+    a.Kept + ' / ' + a.Rates.length,
+    ...(a.Kept
+      ? [fmt(a.Mean), fmt(a.Median), fmt(a.P5), fmt(a.MAD), a.LongestLowMS]
+      : ['—', '—', '—', '—', '—']),
+  ]);
+r.Intensity.forEach((a, i) =>
+  row('intensity', [
+    ['Low', 'Medium', 'High'][i],
+    a.Windows,
+    ...[a.Distance, a.Reports].map((n) => (a.Windows ? fmt((n * 5) / a.Windows) : '—')),
+  ]),
+);
+function statusLine(s) {
+  notify();
+  $('action').hidden = false;
+  put('action', s);
+}
+$('download').onclick = () => {
+  try {
+    const bytes = Uint8Array.from(atob(data.Export), (c) => c.charCodeAt(0));
+    downloadBlob(new Blob([bytes], { type: 'application/zip' }), 'MouseBench-motion-v2.zip');
+    statusLine(
+      'Check your downloads for a ZIP containing raw.csv, summary.json and the optional metadata.csv template. Nothing is uploaded.',
+    );
+  } catch {
+    statusLine('Could not export the recording. Reopen the original report and try again.');
   }
- }
- function hover(f){
-  canvas.onpointermove=ev=>{
-   const x=ev.offsetX,t=lo+(hi-lo)*(x-l)/W;
-   if(x<l||x>=e)return hide(canvas);
-   const g=gaps.find(([a,z])=>a<t&&t<z);
-   const text=g?'Long gap · Cause unknown\n'+g[0].toFixed(4)+' – '+g[1].toFixed(4)+' s':f(t);
-   if(text)tip(canvas,x,ev.offsetY,text);else hide(canvas);
+};
+$('retry').onclick = () => {
+  statusLine(
+    'Return to MouseBench Motion and click once to start another run. If the app is closed, reopen the EXE. This offline report cannot start a capture.',
+  );
+};
+let comparisonRequest = 0;
+$('other').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const request = ++comparisonRequest;
+  put('comparison', 'Reading the selected report…');
+  put('chosen', file.name);
+  $('other').value = '';
+  try {
+    const text = await file.text(),
+      tag = '<script type="application/json" id="data">',
+      i = text.indexOf(tag);
+    if (request !== comparisonRequest) return;
+    if (i < 0) throw Error();
+    const b = JSON.parse(text.slice(i + tag.length, text.indexOf('</scr' + 'ipt>', i))).Summary;
+    if (b.Protocol !== r.Protocol || ![b.Hz, b.P5, b.Stability, b.MainMS].every(Number.isFinite))
+      throw Error();
+    // Older reports used localized confidence values with the same protocol.
+    const level = (x) =>
+      ({ '\u9ad8': 'High', '\u4e2d': 'Medium', '\u4f4e': 'Low' })[x.Confidence] || x.Confidence;
+    if ([b, r].some((a) => !['High', 'Medium'].includes(level(a))))
+      return put('comparison', 'Low confidence. Repeat the test before comparing.');
+    if (![r.Preview, b.Preview].every(Number.isFinite)) throw Error();
+    put(
+      'comparison',
+      ([r, b].some((a) => level(a) === 'Medium') ? 'Medium confidence. Repeat for confirmation. ' : '') +
+        'Current / other report · Score ' +
+        r.Preview +
+        ' / ' +
+        b.Preview +
+        ' · Sustained ' +
+        fmt(r.Hz) +
+        ' / ' +
+        fmt(b.Hz) +
+        ' Hz · Stability ' +
+        pct(r.Stability) +
+        ' / ' +
+        pct(b.Stability) +
+        ' · P5 ' +
+        fmt(r.P5) +
+        ' / ' +
+        fmt(b.P5) +
+        ' Hz · Primary windows ' +
+        r.MainMS +
+        ' / ' +
+        b.MainMS +
+        ' ms',
+    );
+  } catch {
+    if (request === comparisonRequest)
+      put('comparison', 'Cannot compare. Select a complete MB-MOTION-v2 HTML report.');
+  }
+};
+document.querySelector('.numeral').classList.toggle('wide', !scored || r.Preview >= 1000);
+function shadeGaps(c, X, top, bottom, from, to, color, caption = false) {
+  for (const [a, b] of gaps) {
+    if (a >= to || b <= from) continue;
+    const x = X(Math.max(from, a)),
+      end = X(Math.min(to, b));
+    c.save();
+    c.beginPath();
+    c.rect(x, top, end - x, bottom - top);
+    c.clip();
+    c.fillStyle = color + '19';
+    c.fillRect(x, top, end - x, bottom - top);
+    for (let k = x - bottom + top; k < end; k += 8) line(c, k, bottom, k + bottom - top, top, color + '66');
+    c.restore();
+    line(c, x, top, x, bottom, color);
+    line(c, end, top, end, bottom, color);
+    if (caption)
+      text(
+        c,
+        'Gap ' + fmt(1000 * (b - a)) + ' ms',
+        Math.max(X(from) + 39, Math.min(X(to) - 39, (x + end) / 2)),
+        14,
+        color,
+        'center',
+      );
+  }
+}
+// Preserve the original time grid, including excluded edge bins and incomplete tails.
+function ratePlot(c, s, from, to, X, Y, top, bottom, theme, ink) {
+  const step = s.MS / 1000;
+  const grad = c.createLinearGradient(0, top, 0, bottom);
+  grad.addColorStop(0, ink + (theme === 'B' ? '64' : '42'));
+  grad.addColorStop(1, ink + '02');
+  let path, start, end, last;
+  function flush() {
+    if (!path) return;
+    path.lineTo(end, last);
+    c.strokeStyle = ink;
+    c.lineWidth = theme === 'B' ? 2.3 : 1.9;
+    c.stroke(path);
+    path.lineTo(end, bottom);
+    path.lineTo(start, bottom);
+    path.closePath();
+    c.fillStyle = grad;
+    c.fill(path);
+    path = null;
+  }
+  for (let i = 0; i < s.Rates.length; i++) {
+    if (i * step >= to || (i + 1) * step <= from) continue;
+    if (s.Omit[i]) {
+      flush();
+      continue;
+    }
+    const x = X(Math.max(from, i * step)),
+      y = Y(s.Rates[i]);
+    end = X(Math.min(to, (i + 1) * step));
+    last = y;
+    if (!path) {
+      path = new Path2D();
+      path.moveTo(x, y);
+      start = x;
+    }
+    if (theme === 'B' && (to - from) / step > 24) path.lineTo((x + end) / 2, y);
+    else {
+      path.lineTo(x, y);
+      path.lineTo(end, y);
+    }
+  }
+  flush();
+}
+const ids = ['rate', 'path', 'delta', 'interval'],
+  num = (x) => x.toLocaleString('en-US'),
+  sec = (p) => p[0] / 1e9;
+let scale = main,
+  lo = 0,
+  hi = duration,
+  visible,
+  valid,
+  frames = {},
+  colors,
+  style,
+  task;
+const allControls = [...document.querySelectorAll('[data-design]')];
+function switchTo(letter) {
+  document.body.className = letter;
+  for (const b of allControls) b.setAttribute('aria-pressed', b.dataset.design === letter);
+  render();
+}
+for (const b of allControls) b.onclick = () => switchTo(b.dataset.design);
+for (const a of r.Scales) {
+  const b = document.createElement('button');
+  b.textContent = a.MS + ' ms';
+  b.onclick = () => {
+    scale = a;
+    render();
   };
- }
- return {canvas,c,w,h,l,u,b,e,W,H,X,line,label,dot,axes,hover};
+  $('scale').append(b);
 }
-function wave(){
- const {c,l,u,b,e,H,X,axes,label,dot,hover}=frame('rate');
- const step=scale.MS/1000,rate=scale.Rates;
- put('kept',scale.MS+' ms windows · Kept '+scale.Kept+' / '+rate.length);
- const max=Math.max(4,...rate),unit=10**Math.max(0,Math.floor(Math.log10(max))-1);
- const tick=Math.ceil(max*1.04/4/unit)*unit;
- const Y=v=>b-H*v/(4*tick);
- axes([0,tick,2*tick,3*tick,4*tick],Y);
- const fill=c.createLinearGradient(0,u,0,b);fill.addColorStop(0,'#3ef2e75c');fill.addColorStop(1,'#27b8db02');
- let segment=[];
- function flush(){
-  if(!segment.length)return;
-  const path=new Path2D();path.moveTo(...segment[0]);
-  for(const p of segment)path.lineTo(...p);
-  c.lineWidth=2;c.strokeStyle=turquoise;c.shadowBlur=6;c.shadowColor='#51d6dd88';c.stroke(path);c.shadowBlur=0;
-  path.lineTo(segment.at(-1)[0],b);path.lineTo(segment[0][0],b);path.closePath();c.fillStyle=fill;c.fill(path);segment=[];
- }
- for(let i=0;i<rate.length;i++){
-  if(i*step>=hi||(i+1)*step<=lo)continue;
-  if(scale.Omit[i]){flush();continue}
-  const x=X(Math.max(lo,i*step)),y=Y(rate[i]),end=X(Math.min(hi,(i+1)*step));
-  segment.push([x,y],[end,y]);
- }
- flush();
- for(const [a,z] of short){
-  const t=(a+z)/2,i=Math.floor(t/step);
-  if(t>=lo&&t<hi&&i<rate.length&&!scale.Omit[i])dot(X(t),Y(rate[i]),4,gold);
- }
- if(!r.Motion)label('No motion detected',(l+e)/2,u+H/2);
- hover(t=>{
-  const i=Math.floor(t/step);
-  if(i>=rate.length)return 'Incomplete final window';
-  return (i*step).toFixed(2)+' – '+((i+1)*step).toFixed(2)+' s\n'+rate[i]+' Hz'+(scale.Omit[i]?' · Excluded boundary window':'');
- });
+const idle = $('comparison').textContent;
+$('choose').onclick = () => $('other').click();
+$('clear').onclick = () => {
+  comparisonRequest++;
+  $('other').value = '';
+  put('chosen', 'No report selected');
+  put('comparison', idle);
+};
+document.querySelector('.duration').textContent = duration.toFixed(2) + ' s';
+if (hasMetrics) {
+  put('hz', num(fmt(r.Hz)));
+  put('p5', num(fmt(r.P5)));
+  put('stable', pct(r.Stability));
 }
-function trajectory(){
- const {canvas,c,w,h,l,W,H,line,dot,label}=frame('path');
- if(!visible.length){put('extent','');return label('No motion in this range',w/2,h/2)}
- let xl=Infinity,xh=-Infinity,yl=Infinity,yh=-Infinity;
- for(const [,x,y] of visible){xl=Math.min(xl,x);xh=Math.max(xh,x);yl=Math.min(yl,y);yh=Math.max(yh,y)}
- const k=Math.min((W-14)/Math.max(1,xh-xl),(H-14)/Math.max(1,yh-yl));
- const X=p=>w/2+(p[1]-(xl+xh)/2)*k,Y=p=>(h-12)/2+(p[2]-(yl+yh)/2)*k;
- for(let i=0;i<W/2;i+=36){line(w/2+i,6,w/2+i,h-10);if(i)line(w/2-i,6,w/2-i,h-10)}
- for(let i=0;i<h-10;i+=36)line(l,i,l+W,i);
- put('extent',(xh-xl)+' × '+(yh-yl)+' counts');
- const stride=Math.max(1,Math.ceil(visible.length/120));
- c.lineWidth=1.55;
- for(let i=0;i<visible.length;i+=stride){
-  const f=i/visible.length;
-  c.strokeStyle='rgba('+fmt(96+84*f)+','+fmt(229-75*f)+','+fmt(220+35*f)+',0.82)';
+if (duration && r.Motion) put('full', num(fmt(r.FullHz)));
+let timer;
+function notify() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    $('action').hidden = true;
+  }, 7800);
+}
+
+function nearest(rows, t) {
+  let i = 0,
+    j = rows.length;
+  while (i < j) {
+    const m = (i + j) >> 1;
+    if (sec(rows[m]) < t) i = m + 1;
+    else j = m;
+  }
+  if (i === rows.length || (i && t - sec(rows[i - 1]) < sec(rows[i]) - t)) i--;
+  return rows[i];
+}
+function line(c, x, y, xx, yy, color, width = 1) {
   c.beginPath();
-  for(let j=i;j<Math.min(i+stride,visible.length);j++){
-   const p=visible[j];
-   if(!j||p[6])c.moveTo(X(p),Y(p));
-   else{if(j===i)c.moveTo(X(visible[j-1]),Y(visible[j-1]));c.lineTo(X(p),Y(p))}
-  }
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.moveTo(x, y);
+  c.lineTo(xx, yy);
   c.stroke();
- }
- const start=visible[0],end=visible.at(-1);
- dot(X(start),Y(start),6,turquoise);dot(X(start),Y(start),3,'#10283d');
- c.save();c.translate(X(end),Y(end));c.rotate(Math.PI/4);c.fillStyle=violet;c.fillRect(-5,-5,10,10);c.restore();
- canvas.onpointermove=ev=>{
-  let best=Infinity,near;
-  for(const p of visible){
-   const d=(X(p)-ev.offsetX)**2+(Y(p)-ev.offsetY)**2;
-   if(d<best){best=d;near=p}
+}
+function dot(c, x, y, r, color) {
+  c.beginPath();
+  c.fillStyle = color;
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+}
+function text(c, s, x, y, color, align = 'left') {
+  c.fillStyle = color;
+  c.textAlign = align;
+  c.fillText(s, x, y);
+}
+function frame(id) {
+  const cv = $(id),
+    w = cv.clientWidth,
+    h = cv.clientHeight,
+    d = Math.max(1.5, Math.min(2.5, devicePixelRatio));
+  cv.width = Math.round(w * d);
+  cv.height = Math.round(h * d);
+  const c = cv.getContext('2d');
+  c.scale(d, d);
+  c.lineJoin = 'round';
+  const mob = w < 470,
+    l = 56,
+    u = id === 'rate' && gaps.length ? 25 : 15,
+    b = h - 28,
+    e = w - (id === 'interval' ? (mob ? 55 : 88) : 10),
+    W = e - l,
+    H = b - u;
+  c.font = (mob ? '11.5' : '12.5') + 'px "Inter","Segoe UI",Arial,sans-serif';
+  const X = (t) => l + ((t - lo) * W) / (hi - lo);
+  const horizontal = (y, v, color = colors.grid) => {
+    line(c, l, y, e, y, color);
+    text(c, v, l - 8, y + 4, colors.muted, 'right');
+  };
+  function timeline() {
+    shadeGaps(c, X, u, b, lo, hi, style === 'C' ? '#ab2010' : '#ff9576', id === 'rate');
+    const ticks = W > 760 ? 8 : W >= 283 ? 4 : 2;
+    for (let i = 0; i <= ticks; i++) {
+      const t = lo + ((hi - lo) * i) / ticks,
+        x = X(t);
+      line(c, x, u, x, b, colors.grid, 0.8);
+      text(
+        c,
+        Number(t.toFixed(hi - lo < 1 ? 3 : 2)) + ' s',
+        x,
+        b + 21,
+        colors.muted,
+        !i ? 'left' : i === ticks ? 'right' : 'center',
+      );
+    }
   }
-  tip(canvas,X(near),Y(near),(near[0]/1e9).toFixed(4)+' s\nX '+near[1]+'   Y '+near[2],true);
- };
+  return (frames[id] = { cv, w, h, c, mob, l, u, b, e, W, H, X, horizontal, timeline });
 }
-function nearest(rows,t){
- let i=0,j=rows.length;
- while(i<j){const m=(i+j)>>1;if(rows[m][0]<t*1e9)i=m+1;else j=m}
- if(i===rows.length||i&&t*1e9-rows[i-1][0]<rows[i][0]-t*1e9)i--;
- return rows[i];
+function tickstep(span, n) {
+  const f = span / n,
+    base = 10 ** Math.floor(Math.log10(f));
+  return [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * base >= f) * base;
 }
-function delta(){
- const {c,u,b,H,X,axes,hover,label,W,l}=frame('delta');
- let max=1;
- for(const p of visible)max=Math.max(max,Math.abs(p[3]),Math.abs(p[4]));
- const mid=Math.max(1,fmt(Math.sinh(Math.asinh(max)/2)));
- const Y=n=>u+H/2-Math.asinh(n)*H/2/Math.asinh(max);
- axes(max>2?[-max,-mid,0,mid,max]:[-max,0,max],Y);
- if(!visible.length)return label('No motion in this range',l+W/2,b-H/2);
- for(const j of [3,4]){
-  c.strokeStyle=j===3?'#60e5dcaa':'#b49affaa';c.lineWidth=1;c.beginPath();
-  for(const p of visible){
-   const x=X(p[0]/1e9),y=Y(p[j]);
-   if(p[6])c.moveTo(x,y);else c.lineTo(x,y);
+function wave() {
+  const f = frame('rate'),
+    { c, w, h, W, H, l, e, u, b, X, timeline, horizontal } = f;
+  const step = scale.MS / 1000,
+    entries = [];
+  scale.Rates.forEach((v, i) => {
+    if (i * step < hi && (i + 1) * step > lo && !scale.Omit[i]) entries.push({ i, v });
+  });
+  put('kept', scale.Kept + ' / ' + scale.Rates.length + ' windows kept');
+  const min = Math.min(...entries.map((p) => p.v)),
+    max = Math.max(...entries.map((p) => p.v));
+  if (!entries.length) {
+    timeline();
+    put('limits', '');
+    text(c, r.Motion ? 'No retained windows' : 'No motion detected', w / 2, h / 2, colors.fg, 'center');
+    return;
   }
-  c.stroke();
- }
- hover(t=>{const p=nearest(visible,t);return (p[0]/1e9).toFixed(5)+' s\nΔX '+p[3]+'   ΔY '+p[4]});
+  put('limits', num(min) + ' – ' + num(max) + ' Hz');
+  const pad = Math.max(5, (max - min) * 0.065),
+    tick = tickstep(max - min + 2 * pad, 5);
+  const floor = Math.max(0, Math.floor((min - pad) / tick) * tick),
+    ceil = Math.ceil((max + pad) / tick) * tick;
+  const Y = (v) => b - (H * (v - floor)) / (ceil - floor);
+  f.Y = Y;
+  timeline();
+  for (let v = floor; v < ceil + 0.001; v += tick) horizontal(Y(v), num(v));
+  if (r.Hz > floor && r.Hz < ceil) {
+    c.setLineDash([4, 5]);
+    line(c, l, Y(r.Hz), e, Y(r.Hz), colors.faint);
+    c.setLineDash([]);
+  }
+  ratePlot(c, scale, lo, hi, X, Y, u, b, style, colors.a);
+  for (const [a, z] of short) {
+    const t = (a + z) / 2,
+      i = Math.floor(t / step);
+    if (t >= lo && t < hi && i < scale.Rates.length && !scale.Omit[i])
+      dot(c, X(t), Y(scale.Rates[i]), 4, style === 'C' ? '#312321' : '#ffba57');
+  }
 }
-function intervals(){
- const {c,l,W,b,H,X,axes,hover,label}=frame('interval');
- let min=Infinity,max=0;
- for(const p of valid){min=Math.min(min,p[5]/1e6);max=Math.max(max,p[5]/1e6)}
- put('available',valid.length+' intervals · ms');
- const first=valid.length?Math.floor(Math.log10(min)):-2,last=valid.length?Math.max(first+1,Math.ceil(Math.log10(max))):1;
- const Y=n=>b-(Math.log10(n)-first)*H/(last-first);
- const ticks=[];for(let i=first;i<=last;i+=Math.ceil((last-first)/5))ticks.push(Number((10**i).toPrecision(2)));
- axes(ticks,Y);
- if(!valid.length)return label('No usable intervals in this range',l+W/2,b-H/2);
- for(const p of valid){
-  const ms=p[5]/1e6,size=ms>=50?5:2;
-  c.fillStyle=ms>=300?coral:ms>=50?gold:'#73c7ffc9';
-  c.fillRect(X(p[0]/1e9)-size/2,Y(ms)-size/2,size,size);
- }
- hover(t=>{const p=nearest(valid,t);return (p[0]/1e9).toFixed(5)+' s\n'+Number((p[5]/1e6).toFixed(4))+' ms'});
+function bounds(rows) {
+  let a = Infinity,
+    z = -Infinity,
+    t = Infinity,
+    b = -Infinity;
+  for (const p of rows) {
+    a = Math.min(a, p[1]);
+    z = Math.max(z, p[1]);
+    t = Math.min(t, p[2]);
+    b = Math.max(b, p[2]);
+  }
+  return { a, z, t, b };
 }
-function render(){
- const end=Math.max(.001,duration),span=Math.min(end,Number($('zoom').value)||end);
- lo=(end-span)*Number($('offset').value)/1000;hi=lo+span;
- $('offset').hidden=span>=end;
- put('range','All charts · '+lo.toFixed(2)+' – '+hi.toFixed(2)+' s');
- Array.from($('scale').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(r.Scales[i]===scale)));
- visible=points.filter(p=>p[0]>=lo*1e9&&p[0]<hi*1e9);
- valid=visible.filter(p=>p[5]>0);
- wave();trajectory();delta();intervals();
+function orbit(c, rows, left, top, w, h, mode, card = false) {
+  if (!rows.length) {
+    c.save();
+    c.font = '22px Arial';
+    text(c, 'No motion recorded', left + w / 2, top + h / 2, '#fff', 'center');
+    c.restore();
+    return;
+  }
+  const { a, z, t, b } = bounds(rows);
+  const thick = card ? 2.1 : Math.max(1.3, Math.min(2.2, w / 450));
+  const k = Math.min((w - 2 * thick * 8) / Math.max(1, z - a), (h - 2 * thick * 8) / Math.max(1, b - t));
+  const X = (p) => left + w / 2 + (p[1] - (a + z) / 2) * k,
+    Y = (p) => top + h / 2 + (p[2] - (t + b) / 2) * k;
+  const dark = mode === 'C',
+    tint = dark ? '#fff7e7' : mode === 'B' ? '#d2fe31' : '#ffffff';
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  const margin = card ? 10 : 6;
+  if (mode !== 'C') {
+    const mid = top + h / 2;
+    c.setLineDash([2, 5]);
+    line(c, left, mid, left + w, mid, mode === 'B' ? '#465157' : '#444449');
+    c.setLineDash([]);
+    const n = w < 400 ? 4 : 8;
+    for (let i = 0; i <= n; i++) {
+      for (const y of [top + margin, top + h - margin]) {
+        const x = left + margin + ((w - 2 * margin) * i) / n;
+        line(c, x - 4, y, x + 4, y, '#79808b');
+        line(c, x, y - 4, x, y + 4, '#79808b');
+      }
+    }
+  }
+  const step = Math.ceil(rows.length / 125);
+  for (let i = 0; i < rows.length; i += step) {
+    const amt = i / rows.length;
+    c.lineWidth = thick * (mode === 'C' ? 1.23 : 1);
+    c.globalAlpha = mode === 'A' ? 0.44 + amt * 0.56 : mode === 'C' ? 0.48 + amt * 0.52 : 0.87;
+    if (mode === 'B')
+      c.strokeStyle =
+        'rgb(' +
+        Math.round(88 + 122 * amt) +
+        ',' +
+        Math.round(215 + 39 * amt) +
+        ',' +
+        Math.round(235 - 186 * amt) +
+        ')';
+    else c.strokeStyle = tint;
+    c.beginPath();
+    const first = rows[Math.max(0, i - 1)];
+    c.moveTo(X(first), Y(first));
+    for (let j = i; j < Math.min(i + step, rows.length); j++) {
+      const p = rows[j];
+      if (p[6]) c.moveTo(X(p), Y(p));
+      else c.lineTo(X(p), Y(p));
+    }
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+  if (mode === 'A') {
+    const first = sec(rows[0]),
+      end = sec(rows.at(-1)),
+      N = Math.min(80, Math.ceil(w / 12));
+    for (let i = 1; i < N; i++) {
+      const p = nearest(rows, first + (i * (end - first)) / N),
+        x = X(p),
+        y = Y(p),
+        sz = thick * (i % 4 ? 0.68 : 1.2);
+      if (!(i % 4)) {
+        const g = c.createRadialGradient(x, y, 0, x, y, sz * 5);
+        g.addColorStop(0, '#ffffff50');
+        g.addColorStop(1, '#ffffff00');
+        dot(c, x, y, sz * 5, g);
+      }
+      dot(c, x, y, sz, '#ffffff');
+    }
+  }
+  const start = rows[0],
+    end = rows.at(-1);
+  dot(c, X(start), Y(start), thick * 4, tint);
+  dot(c, X(start), Y(start), thick * 2.5, dark ? '#d93217' : '#131619');
+  c.translate(X(end), Y(end));
+  c.rotate(Math.PI / 4);
+  c.fillStyle = tint;
+  c.fillRect(-thick * 3, -thick * 3, thick * 6, thick * 6);
+  c.restore();
+  return { X, Y, width: z - a, height: b - t };
 }
-$('zoom').oninput=render;
-let task;
-function schedule(){cancelAnimationFrame(task);task=requestAnimationFrame(render)}
-$('offset').oninput=schedule;window.addEventListener('resize',schedule);render();
+function trajectory() {
+  const f = frame('path'),
+    { c, w, h } = f;
+  if (!visible.length) {
+    put('extent', '');
+    return text(c, 'No movement in range', w / 2, h / 2, style === 'C' ? colors.bg : colors.fg, 'center');
+  }
+  const loc = orbit(c, visible, 0, 0, w, h, style);
+  f.pos = loc;
+  put('extent', num(loc.width) + ' × ' + num(loc.height) + ' counts');
+}
+function movement() {
+  const f = frame('delta'),
+    { c, W, H, l, e, u, b, X, timeline, horizontal } = f;
+  timeline();
+  if (!visible.length) {
+    put('movement', '');
+    return text(c, 'No movement in range', l + W / 2, b - H / 2, colors.fg, 'center');
+  }
+  let max = 1;
+  for (const p of visible) max = Math.max(max, Math.abs(p[3]), Math.abs(p[4]));
+  const half = (H - 24) / 4;
+  const Y = (v, i) => u + half + (i - 3) * (half * 2 + 24) - (Math.asinh(v) / Math.asinh(max)) * half;
+  f.Y = Y;
+  for (let j = 3; j <= 4; j++) {
+    const ink = j === 3 ? colors.a : colors.b;
+    const mid = Math.round(Math.sinh(Math.asinh(max) / 2));
+    for (const v of half > 37 && max > 3 ? [max, mid, 0, -mid, -max] : [max, 0, -max])
+      horizontal(Y(v, j), v, v ? colors.grid : colors.faint);
+    const axis = j === 3 ? 'X' : 'Y';
+    c.save();
+    c.font = 'bold 14px Arial';
+    text(c, axis, 1, Y(0, j) + 5, ink);
+    c.restore();
+    c.strokeStyle = ink;
+    c.lineWidth = 1.05;
+    c.globalAlpha = 0.79;
+    c.beginPath();
+    for (let i = 0; i < visible.length; i++) {
+      const p = visible[i],
+        x = X(sec(p)),
+        y = Y(p[j], j);
+      if (!i || p[6]) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+  put('movement', num(visible.length) + ' events');
+}
+function intervals() {
+  const f = frame('interval'),
+    { c, W, H, l, e, w, h, u, b, X, timeline, horizontal } = f;
+  timeline();
+  put('available', num(valid.length) + ' usable');
+  if (!valid.length) {
+    put('spread', '');
+    put('tail', '');
+    return text(c, 'No usable intervals', l + W / 2, h / 2, colors.muted, 'center');
+  }
+  const ms = valid.map((p) => p[5] / 1e6).sort((a, b) => a - b),
+    a = Math.min(0.1, ms[0]),
+    z = Math.max(1, ms.at(-1));
+  const low = Math.log10(a) - 0.075,
+    high = Math.log10(z) + 0.085;
+  const Y = (n) => b - ((Math.log10(n) - low) * H) / (high - low);
+  f.Y = Y;
+  let last = Infinity;
+  for (let i = -5; i <= 4; i++)
+    for (const v of [1, 2, 5]) {
+      const n = v * 10 ** i,
+        y = Y(n);
+      if (y >= u - 1 && y <= b + 1 && last - y >= 22) {
+        horizontal(y, Number(n.toPrecision(2)));
+        last = y;
+      }
+    }
+  const bins = new Uint32Array(36);
+  let slow = 0;
+  const light = style === 'C';
+  c.fillStyle = style === 'B' ? colors.b : colors.a;
+  c.globalAlpha = light ? 0.35 : 0.44;
+  for (const p of valid) {
+    const v = p[5] / 1e6,
+      x = X(sec(p)),
+      y = Y(v);
+    bins[Math.min(bins.length - 1, Math.floor(((y - u) / H) * bins.length))]++;
+    if (v <= 1) c.fillRect(x - 1, y - 1, 2, 2);
+    else slow++;
+  }
+  c.globalAlpha = 0.92;
+  for (const p of valid)
+    if (p[5] > 1e6) {
+      const x = X(sec(p)),
+        y = Y(p[5] / 1e6);
+      dot(c, x, y, 2.25, colors.hot);
+    }
+  c.globalAlpha = 1;
+  const peak = Math.max(...bins);
+  for (let i = 0; i < bins.length; i++) {
+    if (!bins[i]) continue;
+    const y = u + (i * H) / bins.length;
+    c.fillStyle = y < Y(1) ? colors.hot : style === 'B' ? colors.b : colors.a;
+    c.fillRect(
+      e + 10,
+      y,
+      ((w - e - 13) * Math.log1p(bins[i])) / Math.log1p(peak),
+      Math.max(1, H / bins.length - 1),
+    );
+  }
+  text(c, 'log n', w - 3, b + 21, colors.muted, 'right');
+  put(
+    'spread',
+    'Median ' +
+      Number(((ms[Math.floor((ms.length - 1) / 2)] + ms[Math.floor(ms.length / 2)]) / 2).toFixed(4)) +
+      ' ms',
+  );
+  put('tail', num(slow) + ' above 1 ms · Max ' + Number(z.toFixed(4)) + ' ms');
+}
+let cursor = null;
+function clearHover() {
+  cursor = null;
+  for (const node of document.querySelectorAll('.guide,.marker,.tip')) node.hidden = true;
+}
+function inspect(p, id, px, py) {
+  if (!p) return;
+  const t = sec(p),
+    index = Math.floor(p[0] / (scale.MS * 1e6)),
+    hz = scale.Omit[index] ? null : scale.Rates[index];
+  cursor = t;
+  for (const name of ids) {
+    const { cv, X, Y, w, h, pos } = frames[name];
+    const [tip, guide, mark] = cv.parentNode.querySelectorAll('div');
+    const path = name === 'path';
+    let x = path ? pos.X(p) : X(t),
+      y = path
+        ? pos.Y(p)
+        : name === 'rate' && Y && hz != null
+          ? Y(hz)
+          : name === 'delta'
+            ? Y(p[3], 3)
+            : name === 'interval' && Y && p[5] > 0
+              ? Y(p[5] / 1e6)
+              : null;
+    guide.hidden = path;
+    guide.style.left = x + 'px';
+    mark.hidden = y == null;
+    mark.style.left = x + 'px';
+    mark.style.top = y + 'px';
+    tip.hidden = name !== id;
+    if (name === id) {
+      const ms = p[5] > 0 ? Number((p[5] / 1e6).toFixed(4)) + ' ms' : 'Unknown interval';
+      tip.textContent =
+        t.toFixed(5) +
+        ' s   ·   ' +
+        (scale.Omit[index] ? 'Excluded window' : hz == null ? 'Partial window' : num(hz) + ' Hz') +
+        '\n' +
+        (path ? 'X ' + num(p[1]) + '   Y ' + num(p[2]) + '\n' : '') +
+        'ΔX ' +
+        p[3] +
+        '    ΔY ' +
+        p[4] +
+        '   ·   ' +
+        ms;
+      const tx = px ?? x,
+        ty = py ?? y ?? h / 2;
+      tip.style.left =
+        Math.max(
+          0,
+          Math.min(w - tip.offsetWidth, tx + 14 + tip.offsetWidth > w ? tx - tip.offsetWidth - 12 : tx + 12),
+        ) + 'px';
+      tip.style.top = Math.max(0, Math.min(h - tip.offsetHeight, ty - 58)) + 'px';
+    }
+  }
+}
+for (const id of ids) {
+  const cv = $(id);
+  for (const tag of ['tip', 'guide', 'marker']) {
+    const div = document.createElement('div');
+    div.className = tag;
+    div.hidden = true;
+    cv.parentNode.append(div);
+  }
+  cv.onpointerleave = (ev) => {
+    if (ev.pointerType !== 'touch') clearHover();
+  };
+  cv.onblur = (ev) => {
+    if (!ev.relatedTarget?.matches('canvas')) clearHover();
+  };
+  cv.onpointermove = cv.onpointerdown = (ev) => {
+    if (ev.type === 'pointerdown') cv.focus({ preventScroll: true });
+    const { l, e, W, pos, X, Y } = frames[id],
+      x = ev.offsetX,
+      y = ev.offsetY;
+    if (id !== 'path' && (x < l || x > e)) return clearHover();
+    const time = lo + ((hi - lo) * (x - l)) / W;
+    const gap = id !== 'path' && gaps.find(([a, z]) => a < time && time < z);
+    if (gap) {
+      clearHover();
+      const tip = cv.parentNode.querySelector('.tip');
+      tip.textContent = 'Long gap · Cause unknown\n' + gap[0].toFixed(4) + ' – ' + gap[1].toFixed(4) + ' s';
+      tip.hidden = false;
+      tip.style.left = Math.max(0, Math.min(x, cv.clientWidth - tip.offsetWidth)) + 'px';
+      tip.style.top = '30px';
+      return;
+    }
+    let near;
+    if (id === 'path' || id === 'interval') {
+      let best = Infinity;
+      for (const p of id === 'path' ? visible : valid) {
+        const d =
+          id === 'path'
+            ? (pos.X(p) - x) ** 2 + (pos.Y(p) - y) ** 2
+            : (X(sec(p)) - x) ** 2 + (Y(p[5] / 1e6) - y) ** 2;
+        if (d < best) {
+          best = d;
+          near = p;
+        }
+      }
+    } else near = nearest(visible, time);
+    inspect(near, id, x, y);
+  };
+  cv.onkeydown = (ev) => {
+    if (ev.key === 'Escape') clearHover();
+    if (['ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+      ev.preventDefault();
+      inspect(
+        nearest(
+          id === 'interval' ? valid : visible,
+          (cursor ?? (lo + hi) / 2) + ((ev.key === 'ArrowRight' ? 1 : -1) * (hi - lo)) / 120,
+        ),
+        id,
+      );
+    }
+  };
+}
+function palette(element) {
+  const s = getComputedStyle(element);
+  return Object.fromEntries(
+    ['a', 'b', 'muted', 'grid', 'bg', 'fg', 'hot', 'faint'].map((k) => [
+      k,
+      s.getPropertyValue('--' + k).trim(),
+    ]),
+  );
+}
+function render() {
+  style = document.body.className;
+  colors = palette(document.body);
+  clearHover();
+  const span = Math.min(Math.max(0.001, duration), Number($('zoom').value) || Math.max(0.001, duration));
+  lo = (Math.max(0, duration - span) * Number($('offset').value)) / 1000;
+  hi = lo + span;
+  $('offset').hidden = span >= duration;
+  put('range', 'All charts · ' + lo.toFixed(2) + ' – ' + hi.toFixed(2) + ' s');
+  Array.from($('scale').children).forEach((el, i) =>
+    el.setAttribute('aria-pressed', String(r.Scales[i] === scale)),
+  );
+  visible = points.filter((p) => sec(p) >= lo && sec(p) < hi);
+  valid = visible.filter((p) => p[5] > 0);
+  wave();
+  trajectory();
+  movement();
+  intervals();
+}
+function schedule() {
+  cancelAnimationFrame(task);
+  task = requestAnimationFrame(render);
+}
+$('zoom').oninput = render;
+$('offset').oninput = schedule;
+window.addEventListener('resize', schedule);
+switchTo(document.body.className);
+
+document.addEventListener('pointerdown', (ev) => {
+  if (!ev.target.matches('canvas')) clearHover();
+});
+function cardCanvas(thumb) {
+  const png = document.createElement('canvas');
+  const style = thumb.className,
+    colors = palette(thumb),
+    elapsed = duration.toFixed(2) + ' s';
+  const rates = main.Rates.filter((_, i) => !main.Omit[i]);
+  const title = scored ? 'Continuous motion score' : 'Score withheld';
+  png.width = 1440;
+  png.height = 1920;
+  const c = png.getContext('2d');
+  c.scale(2, 2);
+  const B = style === 'B',
+    C = style === 'C',
+    ink = colors.fg,
+    paper = colors.bg,
+    a = colors.a,
+    m = colors.muted;
+  const body = 'Arial, sans-serif',
+    headline = '"Helvetica Neue", Arial, sans-serif',
+    sport = '"Arial Black","Helvetica Neue",Arial,sans-serif',
+    serif = 'Georgia,serif';
+  function fill(x, y, w, h, color) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+  function label(
+    s,
+    x,
+    y,
+    size,
+    color = ink,
+    weight = 500,
+    font = body,
+    tracking = 0,
+    align = 'left',
+    italic = false,
+    max = 640,
+  ) {
+    c.save();
+    c.translate(x, y);
+    if (font === sport) c.transform(1, 0, -0.17, 1, 0, 0);
+    c.font = (italic ? 'italic ' : '') + weight + ' ' + size + 'px ' + font;
+    c.letterSpacing = tracking + 'px';
+    c.textAlign = align;
+    c.fillStyle = color;
+    c.fillText(s, 0, 0, max);
+    c.restore();
+  }
+  function logo(color, x, y) {
+    c.save();
+    c.translate(x, y);
+    c.strokeStyle = color;
+    c.lineWidth = 2.65;
+    for (const dx of [14, 22, 30]) {
+      c.beginPath();
+      c.ellipse(dx, 18, 8, 16, 0.59, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.restore();
+  }
+  function metrics(y) {
+    [
+      ['Sustained Hz', num(fmt(r.Hz))],
+      ['Stability', pct(r.Stability)],
+      ['P5 Hz', num(fmt(r.P5))],
+    ].forEach(([key, value], i) => {
+      const x = [42, 281, 502][i];
+      label(key, x, y, 19, m, 500);
+      label(
+        hasMetrics ? value : '—',
+        x,
+        y + 58,
+        51,
+        C ? a : i === 0 && B ? a : ink,
+        800,
+        B ? sport : headline,
+        -1.6,
+        'left',
+        false,
+        181,
+      );
+    });
+  }
+  function waveArt(top, h) {
+    if (!rates.length || !duration) {
+      label('No retained windows', 360, top + h / 2, 24, m, 500, body, 0, 'center');
+      return;
+    }
+    const low = Math.min(...rates),
+      high = Math.max(...rates),
+      pad = Math.max(5, (high - low) * 0.07);
+    const X = (t) => 42 + (t * 636) / duration,
+      Y = (v) => top + h - ((v - low + pad) * h) / (high - low + 2 * pad);
+    for (let i = 0; i <= 4; i++) line(c, 42, top + (i * h) / 4, 678, top + (i * h) / 4, colors.grid);
+    for (let i = 0; i <= 8; i++) line(c, 42 + (636 * i) / 8, top, 42 + (636 * i) / 8, top + h, colors.grid);
+    shadeGaps(c, X, top, top + h, 0, duration, '#ff9576');
+    ratePlot(c, main, 0, duration, X, Y, top, top + h, style, a);
+    label('0 s', 42, top + h + 25, 16, m);
+    label(elapsed, 678, top + h + 25, 16, m, 500, body, 0, 'right');
+  }
+  fill(0, 0, 720, 960, paper);
+  const score = scored ? String(r.Preview) : '—',
+    trust = r.Confidence + ' confidence';
+  if (C) {
+    logo(a, 40, 34);
+    label('MouseBench', 96, 64, 39, ink, 700, serif, -2, 'left', true);
+    label('Motion 1.1', 677, 60, 21, ink, 600, body, -0.5, 'right');
+    fill(40, 85, 640, 3, ink);
+    fill(0, 105, 720, 606, a);
+    label(title, 360, 159, 29, paper, 500, serif, -1, 'center', true);
+    label(score, 343, 405, 312, paper, 900, headline, -8, 'center', false, 610);
+    orbit(c, points, 29, 435, 662, 218, style, true);
+    label(elapsed + '  /  Motion path', 42, 682, 19, paper, 600);
+    label(trust, 678, 682, 19, paper, 600, body, 0, 'right');
+    metrics(771);
+    fill(42, 864, 636, 2, ink);
+  } else if (B) {
+    logo(a, 40, 31);
+    label('MouseBench', 91, 61, 31, ink, 900, sport, -1.8);
+    c.save();
+    c.transform(1, 0, -0.4, 1, 0, 0);
+    for (let i = 0; i < 10; i++)
+      for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) fill(558 + i * 14, 34 + 14 * j, 14, 14, a);
+    c.restore();
+    c.beginPath();
+    c.moveTo(0, 98);
+    c.lineTo(720, 98);
+    c.lineTo(720, 373);
+    c.lineTo(0, 422);
+    c.closePath();
+    c.fillStyle = a;
+    c.fill();
+    label(title, 46, 148, 24, paper, 700, body, -0.7);
+    label(score, 26, 362, 246, paper, 900, sport, -11, 'left', false, 450);
+    if (scored) label('/ 1000', 675, 317, 30, paper, 900, sport, -0.9, 'right');
+    label(trust, 678, 350, 21, paper, 700, body, -0.5, 'right', false, 173);
+    label('Report rate', 45, 480, 29, ink, 900, sport, -1.3);
+    label(
+      rates.length ? num(Math.min(...rates)) + ' – ' + num(Math.max(...rates)) + ' Hz' : '—',
+      678,
+      480,
+      19,
+      m,
+      600,
+      body,
+      0,
+      'right',
+    );
+    waveArt(508, 161);
+    metrics(759);
+    for (let i = 0; i < 37; i++) line(c, 42 + i * 17, 863, 50 + i * 17, 850, i < 29 ? colors.grid : a, 5);
+  } else {
+    logo(ink, 40, 33);
+    label('MouseBench', 93, 62, 31, ink, 700, headline, -1.35);
+    label('Motion 1.1', 678, 59, 21, m, 500, body, 0, 'right');
+    fill(42, 94, 636, 1, colors.grid);
+    label(title, 42, 158, 26, m, 500, headline, -0.5);
+    label(score, 29, 389, 288, ink, 550, headline, -12, 'left', false, 472);
+    if (scored) label('/ 1000', 678, 346, 27, m, 500, body, 0, 'right');
+    label(trust, 678, 389, 20, ink, 600, headline, -0.4, 'right', false, 172);
+    orbit(c, points, 36, 444, 648, 237, style, true);
+    fill(42, 715, 636, 1, colors.grid);
+    metrics(768);
+    fill(42, 864, 636, 1, colors.grid);
+  }
+  label(
+    !scored
+      ? 'Repeat the test'
+      : r.Confidence === 'Medium'
+        ? 'Uncalibrated · Repeat to confirm'
+        : 'Uncalibrated reference score',
+    42,
+    914,
+    18,
+    m,
+    500,
+  );
+  label(B ? 'Motion 1.1  /  Windows' : 'Windows  /  ' + elapsed, 678, 914, 18, m, 500, body, 0, 'right');
+  return png;
+}
+// The only ZIP input here is the PNG encoder output. The recording stays in a separate export.
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+// Store the three already compressed PNGs without a dependency or network access.
+function imageZip(images) {
+  const table = Uint32Array.from({ length: 256 }, (_, n) => {
+    for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
+    return n;
+  });
+  const files = [],
+    directory = [];
+  let offset = 0,
+    dirSize = 0;
+  for (const image of images) {
+    const bytes = image.bytes,
+      name = new TextEncoder().encode(image.name);
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = (crc >>> 8) ^ table[(crc ^ byte) & 255];
+    const header = new DataView(new ArrayBuffer(30));
+    header.setUint32(0, 0x04034b50, true);
+    header.setUint16(4, 20, true);
+    header.setUint16(12, 33, true); // Fixed DOS date, no capture timestamp.
+    header.setUint32(14, ~crc, true);
+    header.setUint32(18, bytes.length, true);
+    header.setUint32(22, bytes.length, true);
+    header.setUint16(26, name.length, true);
+    files.push(header, name, bytes);
+    const entry = new DataView(new ArrayBuffer(46));
+    entry.setUint32(0, 0x02014b50, true);
+    entry.setUint16(4, 20, true);
+    new Uint8Array(entry.buffer, 6, 26).set(new Uint8Array(header.buffer, 4));
+    entry.setUint32(42, offset, true);
+    directory.push(entry, name);
+    offset += 30 + name.length + bytes.length;
+    dirSize += 46 + name.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, images.length, true);
+  end.setUint16(10, images.length, true);
+  end.setUint32(12, dirSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...files, ...directory, end], { type: 'application/zip' });
+}
+const dialog = $('share'),
+  choices = $('choices'),
+  confirmSave = $('confirm');
+const rendered = new Map();
+const designs = { A: 'Orbit', B: 'Circuit', C: 'Print' };
+function selectedDesign() {
+  const value = choices.querySelector(':checked')?.value;
+  return value === 'all' || Object.hasOwn(designs, value) ? value : 'A';
+}
+function updateDownload() {
+  put('confirm', selectedDesign() === 'all' ? 'Download ZIP' : 'Download PNG');
+}
+choices.onchange = updateDownload;
+function shareError(message) {
+  put('failure', message);
+  $('failure').hidden = false;
+}
+$('save').onclick = () => {
+  clearHover();
+  const first = choices.querySelector('[value="A"]');
+  first.checked = true;
+  updateDownload();
+  $('failure').hidden = true;
+  confirmSave.disabled = false;
+  dialog.showModal();
+  first.focus({ preventScroll: true });
+  try {
+    for (const thumb of choices.querySelectorAll('canvas')) {
+      const full = cardCanvas(thumb);
+      rendered.set(thumb.className, full);
+      thumb.width = Math.max(1, Math.round(thumb.clientWidth * devicePixelRatio));
+      thumb.height = Math.round((thumb.width * 4) / 3);
+      const ctx = thumb.getContext('2d');
+      // Reduce in stages to preserve the thin motion trace at phone widths.
+      let source = full;
+      while (source.width > thumb.width * 2) {
+        const half = document.createElement('canvas');
+        half.width = source.width / 2;
+        half.height = source.height / 2;
+        half.getContext('2d').drawImage(source, 0, 0, half.width, half.height);
+        source = half;
+      }
+      ctx.drawImage(source, 0, 0, thumb.width, thumb.height);
+    }
+  } catch {
+    confirmSave.disabled = true;
+    shareError('Could not draw the cards. Reopen the report in Edge or Chrome and try again.');
+  }
+};
+$('cancel').onclick = () => dialog.close();
+dialog.oncancel = (e) => {
+  if (choices.disabled) e.preventDefault();
+};
+dialog.onclose = () => {
+  for (const cv of choices.querySelectorAll('canvas')) cv.width = cv.height = 0;
+  $('save').focus({ preventScroll: true });
+};
+confirmSave.onclick = async () => {
+  const pick = selectedDesign(),
+    all = pick === 'all';
+  choices.disabled = confirmSave.disabled = $('cancel').disabled = true;
+  $('failure').hidden = true;
+  put('confirm', 'Preparing…');
+  try {
+    const images = [];
+    for (const letter of all ? Object.keys(designs) : [pick]) {
+      const canvas = rendered.get(letter);
+      const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!png) throw Error();
+      const name = 'MouseBench-' + letter + '-' + designs[letter] + '.png';
+      if (all) images.push({ name, bytes: new Uint8Array(await png.arrayBuffer()) });
+      else downloadBlob(png, name);
+    }
+    if (all) downloadBlob(imageZip(images), 'MouseBench-share-cards.zip');
+    dialog.close();
+    statusLine(
+      all
+        ? 'Check your downloads for one ZIP with three PNGs.'
+        : 'Check your downloads for the ' + designs[pick] + ' PNG.',
+    );
+  } catch {
+    shareError('Could not save the cards. Try again or download one PNG at a time.');
+  } finally {
+    choices.disabled = confirmSave.disabled = $('cancel').disabled = false;
+    updateDownload();
+  }
+};
 </script></body></html>

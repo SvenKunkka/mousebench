@@ -1,8 +1,8 @@
-# MouseBench Motion 1.0 for Windows
+# MouseBench Motion 1.1 for Windows
 
 ## Start a run
 
-1. Download MouseBench-Motion-1.0-win-x64.exe and run it directly, or choose Extract All on the ZIP and open the EXE inside. You do not need to install Go, drivers or other dependencies. The executable is unsigned. Check its source and compare the SHA-256 digest against SHA256SUMS.txt. In PowerShell, run Get-FileHash .\MouseBench-Motion-1.0-win-x64.exe in the download folder.
+1. Download MouseBench-Motion-1.1-win-x64.exe and run it directly, or choose Extract All on the ZIP and open the EXE inside. You do not need to install Go, drivers or other dependencies. The executable is unsigned. Check its source and compare the SHA-256 digest against SHA256SUMS.txt. In PowerShell, run Get-FileHash .\MouseBench-Motion-1.1-win-x64.exe in the download folder.
 2. Click once inside the application. Use one mouse to draw continuous circles. Keep the window active. The first identifiable device reporting relative movement becomes the selected mouse. If prompted, draw larger circles a little faster.
 3. After a one-second warm-up, the app collects eight seconds of active motion. The entire run ends within 15 seconds. A gap of 300 ms or longer pauses accumulation. Continue moving to make up the missing time.
 4. The report opens automatically. If needed, open the latest HTML file in Downloads / MouseBench with a current version of Edge or Chrome and JavaScript enabled. The file works offline.
@@ -12,11 +12,13 @@
 
 The report measures nonzero relative movement received by Windows. Hand speed, mouse settings, the wireless environment and host scheduling can affect results. These observations cannot establish hardware latency, packet loss, sensor accuracy or DPI.
 
-All four charts open together. Hover or touch to inspect the motion report rate, equal-scale path, per-event X/Y movement and available observation intervals. Change the rate window above the first chart. Use the time range and slider below it to zoom and pan all four charts. The display settings do not change the score.
+Switch report layouts at the top. A · Orbit opens first and highlights the path, B · Circuit emphasizes the report rate and C · Print combines a poster with the results. All four charts open together. Hover or touch to inspect the motion report rate, equal-scale path, per-event X/Y movement and available observation intervals. Change the rate window above the report rate chart. Use the time range and slider below it to zoom and pan all four charts. The display settings do not change the score.
 
-Red hatching marks long gaps of unknown cause. Gold markers identify short gaps between 50 and 300 ms. The full mean includes all time after warm-up. Sustained Hz is the mean of retained primary windows. Coverage is the proportion of complete primary windows retained.
+Hatching marks long gaps of unknown cause. Dots identify short gaps between 50 and 300 ms. The full mean includes all time after warm-up. Sustained Hz is the mean of retained primary windows. Coverage is the proportion of complete primary windows retained.
 
-Compare reports only under equivalent conditions with the same MB-MOTION-v2 protocol. The comparison tool also reads earlier MB-MOTION-v2 reports with localized confidence labels. Other protocols and low-confidence runs are excluded.
+The X and Y movement tracks share a time axis. The interval chart uses a log scale and a side histogram of log counts. Highlights above 1 ms are visual aids only. The report rate axis follows the values in view. Use the arrow keys on a chart to inspect samples and Escape to clear the readout.
+
+Use Choose report to open a local HTML file and Reset to clear the comparison. The system file picker uses the language of your operating system. Compare reports only under equivalent conditions with the same MB-MOTION-v2 protocol. The comparison tool also reads earlier MB-MOTION-v2 reports with localized confidence labels. Other protocols and low-confidence runs are excluded.
 
 ## Measurement and scoring
 
@@ -41,7 +43,9 @@ Confidence is at most Medium with unidentified or absolute input, more than 10% 
 
 ## Export and privacy
 
-Select Export ZIP in the report. For repeatability, try three runs under the same conditions and give each ZIP a distinct name. The app uploads nothing. The report and export contain the full recording. Share them privately and avoid publishing them in a public repository.
+Choose **Save share card**. Review the three thumbnails generated from the full run. The picker always defaults to A · Orbit, even when viewing a different report layout. Select a design and **Download PNG** for one 1440 × 1920 image. Select **All three designs** and **Download ZIP** for one archive containing only the three PNG images. Cancel or press Escape to close without a download. Cards show results and a visualization without attaching the raw recording or device metadata. Low-confidence reports and cards withhold the score.
+
+Select **Export raw ZIP** to save the full recording. For repeatability, try three runs under the same conditions and give each ZIP a distinct name. The app uploads nothing. The HTML report and raw ZIP contain the full recording. Share them privately and avoid publishing them in a public repository.
 
 - raw.csv includes warm-up and measurement events. seq is the event order. device is a run-local alias, with D0 for unknown input. observed_ns records relative monotonic time in nanoseconds. The unit does not imply nanosecond accuracy. batch, batch_size and source describe the read.
 - dx and dy are the input values. x and y are cumulative relative movement by device. distance_counts records travel per event. Absolute or unidentified input does not increment these totals. mouse_flags, buttons and raw_buttons retain input flags. input classifies motion, stationary, button or wheel, and absolute input. phase identifies warm-up or measurement. quality marks exclusions, queues, batches and gaps.

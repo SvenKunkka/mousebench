@@ -1,8 +1,8 @@
 // English product information for the Windows x64 executable.
 LANGUAGE 0x09, 0x01
 1 VERSIONINFO
- FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -13,12 +13,12 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-   VALUE "FileDescription", "MouseBench Motion 1.0 for Windows"
-   VALUE "FileVersion", "1.0.0.0"
+   VALUE "FileDescription", "MouseBench Motion 1.1 for Windows"
+   VALUE "FileVersion", "1.1.0.0"
    VALUE "InternalName", "MouseBench Motion"
-   VALUE "OriginalFilename", "MouseBench-Motion-1.0-win-x64.exe"
+   VALUE "OriginalFilename", "MouseBench-Motion-1.1-win-x64.exe"
    VALUE "ProductName", "MouseBench Motion"
-   VALUE "ProductVersion", "1.0.0.0"
+   VALUE "ProductVersion", "1.1.0.0"
   END
  END
  BLOCK "VarFileInfo"

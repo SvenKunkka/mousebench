@@ -105,3 +105,27 @@ func TestFullReport(t *testing.T) {
 		}
 	}
 }
+
+func TestReportWithNoMeasurement(t *testing.T) {
+	s := newSession(time.Time{})
+	s.advance(300 * time.Millisecond)
+	s.reason = "Window lost focus."
+	d, err := process(s)
+	if err != nil || d.Summary.Preview != nil || len(d.Points) != 0 || d.Summary.Confidence != "Low" {
+		t.Fatal("early exit must not produce a score", err)
+	}
+	html, err := reportHTML(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{appTitle, `"Preview":null`, `id="share"`, `value="A" checked`, `value="all"`, `No report selected`, `type="file" id="other" accept=".html" hidden`, `Score withheld`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("report missing %q", want)
+		}
+	}
+	if out := os.Getenv("MB_FIXTURES"); out != "" {
+		if err := os.WriteFile(filepath.Join(out, "early.html"), []byte(html), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
