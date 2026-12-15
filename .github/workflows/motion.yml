@@ -1,0 +1,36 @@
+name: Windows motion checks
+on:
+  push:
+    branches: [windows-quick-benchmark]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - run: go test -v ./...
+      - run: go vet ./...
+      - run: go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench.exe .
+        env:
+          CGO_ENABLED: '0'
+      - name: Check native window startup and close without mouse input
+        shell: pwsh
+        run: |
+          $app = Start-Process .\MouseBench.exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(10000)) { throw "Startup timed out" }
+            $app.Refresh()
+            if ($app.MainWindowTitle -ne "MouseBench") { throw "Window not found" }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000)) { throw "Close failed" }
+            if ($app.ExitCode -ne 0) { throw "Unexpected exit" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }

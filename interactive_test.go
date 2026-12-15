@@ -1,8 +1,11 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
+	"encoding/csv"
 	"encoding/json"
-	"math"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,90 +13,95 @@ import (
 	"time"
 )
 
-func TestReportPayloadAndDemo(t *testing.T) {
-	r := reading{Score: 763, Hz: 998, Regularity: .94, Floor: .97, Samples: 11573, ActiveWindows: 57, Valid: true, Mature: true, HzSeries: make([]float64, 62)}
-	for i := range r.HzSeries {
-		r.HzSeries[i] = 1000 + float64((i*79)%65-28)
-		if i%15 == 8 {
-			r.HzSeries[i] -= 66
-		}
-		if i >= 23 && i <= 27 {
-			r.HzSeries[i] = -1
-		}
+func exported(t *testing.T, d reportData) [][]string {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(d.Export), int64(len(d.Export)))
+	if err != nil || len(z.File) != 3 {
+		t.Fatal(err)
 	}
-	points := make([]position, 0, 1150)
-	var x0, y0 int64
-	for i := 0; i < 1150; i++ {
-		j := float64(i) / 1149
-		u := 20 * j
-		radius := 700 + 700*j
-		x := int64(radius*math.Cos(u) + 160*j)
-		y := int64(radius * .72 * math.Sin(u))
-		points = append(points, position{X: x, Y: y, Move: i == 0, Ms: int64(i * 11), DX: int32(x - x0), DY: int32(y - y0)})
-		x0 = x
-		y0 = y
-	}
-	points[0].DX = 0
-	points[0].DY = 0
-	// Derive demo summary from exactly the same synthetic time series.
-	s := newSession(time.Unix(100, 0))
-	for _, v := range r.HzSeries {
-		w := sampleWindow{}
-		if v >= 0 {
-			w = sampleWindow{Count: int(math.Round(v * windowSize.Seconds())), Eligible: true}
-		}
-		s.windows = append(s.windows, w)
-	}
-	r = s.result(s.start.Add(time.Duration(len(s.windows)) * windowSize))
-	model := reportModel(r, points, 1, true)
-	tr := tracker{Strokes: []stroke{{Reports: 320, DurationMS: 440, SideDeviation: .022, Backtrack: .015}, {Reports: 410, DurationMS: 520, SideDeviation: .028, Backtrack: .018}, {Reports: 367, DurationMS: 472, SideDeviation: .031, Backtrack: .021}, {Reports: 342, DurationMS: 430, SideDeviation: .025, Backtrack: .012}}}
-	b := clicks{Counts: [2]int{clicksPerSide, clicksPerSide}, Clean: [2]int{clicksPerSide, clicksPerSide - 1}, Extra: [2]int{0, 1}}
-	// Demo includes a mature polling sample from this same generated trace.
-	model.Suite = gradeSuite(r, tr, b)
-	if !model.Suite.Valid {
-		t.Fatal("demo bundle should include all three modeled tests")
-	}
-	out, e := reportHTML(model)
-	if e != nil || strings.Contains(out, "__MOUSEBENCH_JSON__") || !strings.Contains(out, "重播轨迹") {
-		t.Fatal("report was not composed", e)
-	}
-	if len(model.Path) != 1150 || model.P10 >= model.P90 || model.Seconds <= 0 || !model.Demo {
-		t.Fatal("missing derived evidence")
-	}
-	doc := strings.SplitN(strings.SplitN(out, `<script id="mb-data" type="application/json">`, 2)[1], "</script>", 2)[0]
-	var check reportData
-	if json.Unmarshal([]byte(doc), &check) != nil || check.Score != model.Score || check.Factor <= 0 {
-		t.Fatal("serialized report failed round trip")
-	}
-	if dest := os.Getenv("MOUSEBENCH_DEMO"); dest != "" {
-		if err := os.WriteFile(dest, []byte(out), 0600); err != nil {
+	read := func(name string) []byte {
+		f, err := z.Open(name)
+		if err != nil {
 			t.Fatal(err)
 		}
+		defer f.Close()
+		b, err := io.ReadAll(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
-	path, err := saveInteractive(t.TempDir(), r, points, 1)
-	if err != nil || filepath.Ext(path) != ".html" {
-		t.Fatal(path, err)
+	var r result
+	if json.Unmarshal(read("summary.json"), &r) != nil || r.Protocol != protocol || string(read("metadata.csv")) != metadata {
+		t.Fatal("metadata")
+	}
+	rows, err := csv.NewReader(bytes.NewReader(read("raw.csv"))).ReadAll()
+	if err != nil || len(rows) != r.Rows+1 || strings.Join(rows[0], ",") != columns {
+		t.Fatal(err, len(rows))
+	}
+	return rows
+}
+func TestBatchMixedAndZero(t *testing.T) {
+	s := newSession(time.Time{})
+	s.add(0, 42, event{Flags: 1, DX: 17, Size: 1, Batch: 1})
+	s.add(warmup, 111, event{Size: 1, Batch: 2, DX: 3, DY: 4})
+	s.add(warmup+time.Millisecond, 111, event{Size: 1, Batch: 3, DX: 2})
+	s.add(warmup+2*time.Millisecond, 111, event{Size: 1, Batch: 4, Buttons: 1})
+	s.add(warmup+3*time.Millisecond, 42, event{Size: 1, Batch: 5, DY: 333})
+	for i := 0; i < 4; i++ {
+		s.add(warmup+60*time.Millisecond, 111, event{Buffered: true, Size: 4, Batch: 6, DX: 2})
+	}
+	s.advance(deadline)
+	d, err := process(s)
+	r := d.Summary
+	if err != nil || r.Other != 1 || r.Zero != 1 || r.Intervals != 1 || r.Motion != 6 || r.Buffered != 4 || r.Gaps != 1 || r.Device != 2 || r.Preview != nil || r.BatchRatio != 4./6 {
+		t.Fatal(err, r)
+	}
+	rows := exported(t, d)
+	if rows[2][1] != "D2" || rows[2][9] != "5" || rows[3][15] != "1000000" || rows[4][13] != "button_or_wheel" || !strings.Contains(rows[6][14], "possible_backlog") || rows[9][7] != "13" {
+		t.Fatal(rows)
+	}
+	for _, row := range rows[6:] {
+		if row[15] != "" || row[2] != "1060000000" || row[3] != "6" || row[4] != "4" {
+			t.Fatal(row)
+		}
 	}
 }
-func TestEmptyReport(t *testing.T) {
-	d := reportModel(reading{}, nil, 0, false)
-	s, e := reportHTML(d)
-	if e != nil || !strings.Contains(s, "\"Rate\":[]") || !strings.Contains(s, "\"Path\":[]") {
-		t.Fatal(e)
+func TestFullReport(t *testing.T) {
+	s := fixed(8000)
+	d, err := process(s)
+	if err != nil || len(d.Points) != 64000 || len(exported(t, d)) != 72001 {
+		t.Fatal(err)
 	}
-}
-
-func TestBreakdownEqualsEngine(t *testing.T) {
-	t0 := time.Unix(100, 0)
-	s := newSession(t0)
-	feed(s, t0, 5*time.Second, time.Millisecond)
-	r := s.result(t0.Add(5 * time.Second))
-	d := reportModel(r, nil, 0, false)
-	if !d.Valid || d.Mature || d.Factor >= 1 {
-		t.Fatal("expected a preliminary result")
+	html, err := reportHTML(d)
+	if err != nil || strings.Contains(html, "__MOUSEBENCH_JSON__") || strings.Contains(html, "综合分") || !strings.Contains(html, protocol) || strings.Contains(html, "https://") {
+		t.Fatal(err)
 	}
-	total := math.Round((d.FrequencyPoints + d.StabilityPoints + d.FloorPoints) * d.Factor)
-	if int(total) != r.Score {
-		t.Fatal(total, r.Score)
+	dir := t.TempDir()
+	path, err := saveReport(dir, fixed(125))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(b, []byte(protocol)) {
+		t.Fatal(err)
+	}
+	// Optional synthetic fixtures for offline browser checks, never in release.
+	if out := os.Getenv("MB_FIXTURES"); out != "" {
+		if err = os.WriteFile(filepath.Join(out, "fast.html"), []byte(html), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(out, "slow.html"), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		empty := newSession(time.Time{})
+		empty.advance(deadline)
+		name, err := saveReport(out, empty)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.Rename(name, filepath.Join(out, "empty.html")); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

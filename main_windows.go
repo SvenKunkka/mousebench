@@ -18,44 +18,29 @@ const (
 	wmInputDeviceChange = 254
 	wmInput             = 255
 	wmTimer             = 275
-	wmMouseMove         = 512
+	wmReportReady       = 0x8001
 	wmLeftDown          = 513
-	wmRightUp           = 517
-	wmDpiChanged        = 0x02e0
+
+	wmDpiChanged = 0x02e0
 )
 
 var (
 	state       string
 	record      *session
-	selected    handle
-	screenScore int
 	paper       handle
 	sample      raw
 	batch       [8192]uint64
 	engineReady bool
-	reportErr   string
-)
-var (
-	ink   = rgb(21, 21, 21)
-	quiet = rgb(86, 86, 82)
-	bg    = rgb(248, 248, 246)
-	pale  = rgb(216, 216, 210)
+	notice      string
+
+	liveHz, progress, elapsed int
+	prompt                    string
+	ink                       = rgb(25, 28, 26)
+	quiet                     = rgb(85, 93, 86)
+	bg                        = rgb(245, 243, 238)
+	green                     = rgb(35, 93, 72)
 )
 
-var appWindow handle
-var tr tracker
-var clicksRun clicks
-var poll reading
-var scoreNotice time.Time
-var lastZone int
-
-func isTesting() bool {
-	switch state {
-	case "run", "pollReady", "track", "buttons", "ready":
-		return true
-	}
-	return false
-}
 func main() {
 	runtime.LockOSThread()
 	if setDPI.Find() == nil {
@@ -81,13 +66,13 @@ func main() {
 		fail("无法创建 MouseBench 窗口。")
 		return
 	}
-	appWindow = hwnd
+
 	target := rawDevice{Page: 1, Usage: 2, Flags: 0x2000, Target: hwnd} // RIDEV_DEVNOTIFY; foreground only
 	ok, _, _ := registerRaw.Call(uintptr(unsafe.Pointer(&target)), 1, unsafe.Sizeof(target))
 	engineReady = ok != 0
 	if !engineReady {
 		state = "error"
-		reportErr = "无法读取鼠标输入"
+		notice = "无法读取鼠标输入，请重新打开程序"
 	}
 	showWindow.Call(hwnd, 5)
 	updateWindow.Call(hwnd)
@@ -106,119 +91,153 @@ func fail(s string) {
 	messageBox.Call(0, uintptr(unsafe.Pointer(ws(s))), uintptr(unsafe.Pointer(ws("MouseBench"))), 0x10)
 }
 func dirty(h handle) { invalidate.Call(h, 0, 0) }
+
+type saved struct {
+	path, reason string
+	err          error
+}
+
+var ready = make(chan saved, 1)
+
 func start(h handle) {
-	if !engineReady {
+	if !engineReady || state == "run" || state == "saving" {
 		return
 	}
 	record = newSession(time.Now())
-	tr = tracker{}
-	clicksRun = clicks{}
-	poll = reading{}
-	lastZone = -1
-	scoreNotice = time.Time{}
-	selected = 0
-	screenScore = 0
+	liveHz, progress, elapsed = 0, 0, 0
+	prompt = "预热，请连续画圈"
 	state = "run"
-	reportErr = ""
 	capture.Call(h)
-	setTimer.Call(h, 1, 70, 0)
+	if id, _, _ := setTimer.Call(h, 1, 100, 0); id == 0 {
+		finish(h, "计时器不可用")
+	}
 	dirty(h)
 }
-func finish(h handle, export bool) {
-	if !isTesting() || (export && state != "ready") {
+func finish(h handle, reason string) {
+	if state != "run" {
 		return
 	}
-	state = ""
+	state = "saving"
 	killTimer.Call(h, 1)
-	owner, _, _ := getCapture.Call()
-	if owner == h {
+	if owner, _, _ := getCapture.Call(); owner == h {
 		release.Call()
 	}
-	if !export {
-		record = nil
-		dirty(h)
-		return
+	s := record
+	record = nil
+	if reason != "" {
+		s.advance(time.Since(s.start))
+		s.reason = reason
 	}
-	combined := gradeSuite(poll, tr, clicksRun)
-	if !combined.Valid {
-		state = "error"
-		reportErr = "测试未完成，点击左键重新测试"
-		dirty(h)
-		return
-	}
-	screenScore = combined.Total
-	state = "done"
 	dirty(h)
-	updateWindow.Call(h)
-	dir, err := reportDir()
-	var path string
-	if err == nil {
-		path, err = saveSuiteHTML(dir, poll, record.points, record.breaks, combined)
-	}
-	if err != nil {
-		state = "error"
-		reportErr = "保存失败，点击左键重试"
-		dirty(h)
-		return
-	}
-	code, _, _ := shellExecute.Call(h, uintptr(unsafe.Pointer(ws("open"))), uintptr(unsafe.Pointer(ws(path))), 0, 0, 1)
-	if code <= 32 {
-		shellExecute.Call(h, uintptr(unsafe.Pointer(ws("open"))), uintptr(unsafe.Pointer(ws("explorer.exe"))), uintptr(unsafe.Pointer(ws("/select,\""+path+"\""))), 0, 1)
-	}
-}
-func noteRaw(t time.Time, r *raw) {
-	if r.H.Kind != 0 || r.H.Size < uint32(unsafe.Sizeof(raw{})) || r.H.Device == 0 || r.Mouse.Flags&1 != 0 {
-		return
-	}
-	dx, dy := r.Mouse.X, r.Mouse.Y
-	if selected == 0 && state == "run" && (dx != 0 || dy != 0) {
-		selected = r.H.Device
-	}
-	if selected == 0 || selected != r.H.Device {
-		return
-	}
-	switch state {
-	case "run":
-		record.add(t, dx, dy)
-	case "track":
-		tr.move(t, dx, dy)
-	case "buttons":
-		empty := clicksRun.begun.IsZero()
-		clicksRun.observe(t, uint16(r.Mouse.Buttons))
-		if empty && !clicksRun.begun.IsZero() {
-			dirty(appWindow)
+	// Ownership transfers once. Encoding and disk I/O never run in WM_INPUT.
+	go func() {
+		dir, err := reportDir()
+		var path string
+		if err == nil {
+			path, err = saveReport(dir, s)
 		}
+		ready <- saved{path, s.reason, err}
+		postMessage.Call(h, wmReportReady, 0, 0)
+	}()
+}
+func showResult(h handle) {
+	// A posted message alone must never block the UI.
+	var r saved
+	select {
+	case r = <-ready:
+	default:
+		return
 	}
+	state = "done"
+	notice = r.reason
+	if r.err != nil {
+		notice = "报告保存失败，请检查下载目录的写入权限"
+	} else if r.reason == complete || r.reason == timeout {
+		code, _, _ := shellExecute.Call(h, uintptr(unsafe.Pointer(ws("open"))), uintptr(unsafe.Pointer(ws(r.path))), 0, 0, 1)
+		if code <= 32 {
+			notice = "请在下载文件夹的 MouseBench 中打开 HTML"
+		}
+	} else {
+		notice += "，记录已保存至下载文件夹的 MouseBench"
+	}
+	dirty(h)
+}
+func noteRaw(d time.Duration, r *raw, size int, buffered bool) {
+	if r.H.Kind != 0 {
+		return
+	}
+	if r.H.Size < uint32(unsafe.Sizeof(raw{})) {
+		record.errors++
+		return
+	}
+	m := r.Mouse
+	record.add(d, r.H.Device, event{Batch: record.batch, Size: size, Buffered: buffered, Flags: m.Flags, Buttons: m.Buttons, RawButtons: m.RawButtons, DX: m.X, DY: m.Y})
 }
 func receive(l uintptr) {
-	now := time.Now()
 	size := uint32(unsafe.Sizeof(sample))
 	n, _, _ := getRaw.Call(l, 0x10000003, uintptr(unsafe.Pointer(&sample)), uintptr(unsafe.Pointer(&size)), unsafe.Sizeof(rawHeader{}))
 	if uint32(n) != 0xffffffff && n >= unsafe.Sizeof(sample) {
-		noteRaw(now, &sample)
+		record.batch++
+		noteRaw(time.Since(record.start), &sample, 1, false)
+	} else {
+		record.errors++
 	}
-	// The current handle is read above. Drain separately any buffered messages
-	// still in the queue. Each batch shares an observation time; no fake intervals.
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 4 && record.reason == ""; i++ {
 		size = uint32(unsafe.Sizeof(batch))
-		n, _, _ := bufferRaw.Call(uintptr(unsafe.Pointer(&batch[0])), uintptr(unsafe.Pointer(&size)), unsafe.Sizeof(rawHeader{}))
-		if n == 0 || uint32(n) == 0xffffffff {
+		n, _, _ = bufferRaw.Call(uintptr(unsafe.Pointer(&batch[0])), uintptr(unsafe.Pointer(&size)), unsafe.Sizeof(rawHeader{}))
+		if n == 0 {
 			break
 		}
-		when := time.Now()
-		bytes := unsafe.Slice((*byte)(unsafe.Pointer(&batch[0])), int(unsafe.Sizeof(batch)))
-		for k, off := uintptr(0), 0; k < n && off+int(unsafe.Sizeof(rawHeader{})) <= len(bytes); k++ {
-			hdr := (*rawHeader)(unsafe.Pointer(&bytes[off]))
-			length := int(hdr.Size)
-			if length < int(unsafe.Sizeof(rawHeader{})) || length > len(bytes)-off {
+		if uint32(n) == 0xffffffff {
+			record.errors++
+			break
+		}
+		d := time.Since(record.start)
+		record.batch++
+		data := unsafe.Slice((*byte)(unsafe.Pointer(&batch[0])), int(unsafe.Sizeof(batch)))
+		for k, off := uintptr(0), 0; k < n; k++ {
+			if len(data)-off < int(unsafe.Sizeof(rawHeader{})) {
+				record.errors++
 				break
 			}
-			if hdr.Kind == 0 && length >= int(unsafe.Sizeof(raw{})) {
-				noteRaw(when, (*raw)(unsafe.Pointer(&bytes[off])))
+			hdr := (*rawHeader)(unsafe.Pointer(&data[off]))
+			length := int(hdr.Size)
+			if length < int(unsafe.Sizeof(rawHeader{})) || length > len(data)-off {
+				record.errors++
+				break
+			}
+			if hdr.Kind == 0 {
+				if length >= int(unsafe.Sizeof(raw{})) {
+					noteRaw(d, (*raw)(unsafe.Pointer(&data[off])), int(n), true)
+				} else {
+					record.errors++
+				}
 			}
 			off += (length + 7) &^ 7
 		}
 	}
+}
+func tick(h handle) {
+	if record.advance(time.Since(record.start)) {
+		finish(h, "")
+		return
+	}
+	n := record.closed
+	if n > 0 {
+		b := record.bins[n-1]
+		liveHz = b.reports * 5
+		switch {
+		case record.elapsed < warmup:
+			prompt = "预热，请连续画圈"
+		case !b.enough():
+			prompt = "运动量不足，请加快并画大圈"
+		default:
+			prompt = "保持速度，连续画圈"
+		}
+	}
+	progress = record.active
+	elapsed = int(record.elapsed / time.Second)
+	dirty(h)
 }
 func windowProc(h handle, m uint32, w, l uintptr) uintptr {
 	switch m {
@@ -233,89 +252,33 @@ func windowProc(h handle, m uint32, w, l uintptr) uintptr {
 		paintWindow(h)
 		return 0
 	case wmLeftDown:
-		if !isTesting() {
-			start(h)
-		}
+		start(h)
 		return 0
-	case wmRightUp:
-		switch state {
-		case "run":
-			scoreNotice = time.Now().Add(1600 * time.Millisecond)
-			dirty(h)
-		case "ready":
-			finish(h, true)
-		}
-		return 0
-	case wmMouseMove:
-		if state == "track" {
-			var r rect
-			getClient.Call(h, uintptr(unsafe.Pointer(&r)))
-			x := int32(int16(l & 0xffff))
-			y := int32(int16((l >> 16) & 0xffff))
-			zone := zoneAt(r, x, y)
-			if zone != lastZone {
-				lastZone = zone
-				if changed, _ := tr.hit(zone); changed {
-					if len(tr.Strokes) >= sweepCount {
-						state = "buttons"
-					}
-					dirty(h)
-				}
-			}
-		}
 	case wmKeyDown:
-		if w == 27 && isTesting() {
-			finish(h, false)
+		if w == 27 {
+			finish(h, "已取消")
 			return 0
 		}
 	case wmKillFocus:
-		if isTesting() {
-			finish(h, false)
-		}
+		finish(h, "窗口失焦")
 	case wmInputDeviceChange:
-		if w == 2 && isTesting() && selected != 0 && selected == l {
-			finish(h, false)
-			state = "error"
-			reportErr = "鼠标已断开，点击左键重试"
-			dirty(h)
+		if w == 2 && state == "run" && l != 0 && l == record.selected {
+			finish(h, "鼠标已断开，请重连")
 		}
 	case wmInput:
-		if state == "run" || state == "track" || state == "buttons" {
+		if state == "run" {
 			receive(l)
+			if record.reason != "" {
+				finish(h, "")
+			}
 		}
 	case wmTimer:
-		now := time.Now()
-		switch state {
-		case "run":
-			if now.Sub(record.start) >= windowSize*maxWindows {
-				finish(h, false)
-				return 0
-			}
-			next := quickPoll(record.result(now))
-			if next.Mature {
-				poll = next
-				screenScore = next.Score
-				state = "track"
-				lastZone = -1
-				dirty(h)
-				return 0
-			}
-			if next.Score != screenScore {
-				screenScore = next.Score
-				dirty(h)
-			}
-			if !scoreNotice.IsZero() && now.After(scoreNotice) {
-				scoreNotice = time.Time{}
-				dirty(h)
-			}
-		case "buttons":
-			if clicksRun.tick(now) {
-				if clicksRun.side() == 2 {
-					state = "ready"
-				}
-				dirty(h)
-			}
+		if state == "run" && w == 1 {
+			tick(h)
 		}
+		return 0
+	case wmReportReady:
+		showResult(h)
 		return 0
 	}
 	a, _, _ := defWindow.Call(h, uintptr(m), w, l)
@@ -346,68 +309,28 @@ func paintWindow(h handle) {
 	getClient.Call(h, uintptr(unsafe.Pointer(&r)))
 	fillRect.Call(dc, uintptr(unsafe.Pointer(&r)), paper)
 	const center = 0x25 // SINGLELINE|VCENTER|CENTER
+
+	line := func(str string, offset, size int32, color uintptr) {
+		area := r
+		area.Top += offset
+		area.Bottom += offset
+		text(dc, str, area, center, size, 550, color)
+	}
+	unit := max(10, min(24, min(r.Bottom/12, r.Right/24)))
 	switch state {
 	case "run":
-		if !scoreNotice.IsZero() {
-			text(dc, "继续匀速移动，样本还不够", r, center, 25, 500, ink)
-			break
-		}
-		text(dc, fmt.Sprintf("%d 回报分", screenScore), r, center, min(110, max(40, min(r.Right/9, r.Bottom/3))), 600, ink)
-	case "track":
-		g := trackRects(r)
-		for i, band := range g {
-			fill, fg := rgb(231, 233, 228), ink
-			if i == tr.target() {
-				fill = rgb(20, 94, 67)
-				fg = rgb(255, 255, 255)
-			}
-			br, _, _ := newBrush.Call(fill)
-			fillRect.Call(dc, uintptr(unsafe.Pointer(&band)), br)
-			deleteObj.Call(br)
-			if i == tr.target() {
-				text(dc, "移到这里", band, center, max(13, min(18, r.Right/28)), 550, fg)
-			}
-		}
-		r.Top = r.Bottom / 3
-		r.Bottom = r.Bottom * 2 / 3
-		r.Left = g[0].Right
-		r.Right = g[1].Left
-		text(dc, fmt.Sprintf("追踪：左右来回扫  %d/%d", len(tr.Strokes), sweepCount), r, center, max(13, min(22, (r.Right-r.Left)/16)), 500, ink)
-	case "buttons":
-		side := clicksRun.side()
-		if side < 2 {
-			key := "左键"
-			if side == 1 {
-				key = "右键"
-			}
-			msg := fmt.Sprintf("按键测试 · 单击%s一次 · %d/%d", key, clicksRun.Counts[side]+1, clicksPerSide)
-			if !clicksRun.begun.IsZero() {
-				msg = "已记录，等下一次提示"
-			}
-			text(dc, msg, r, center, 25, 500, ink)
-		}
-	case "ready":
-		text(dc, "三项测完，点击右键查看报告", r, center, 25, 500, ink)
-	case "done":
-		text(dc, fmt.Sprintf("%d 综合分", screenScore), r, center, min(110, max(40, min(r.Right/9, r.Bottom/3))), 600, ink)
+		line(fmt.Sprintf("%d Hz", liveHz), -unit, unit*3, green)
+		line(prompt, 2*unit, unit, ink)
+		line(fmt.Sprintf("有效运动 %.1f / 8 秒    ·    用时 %d / 15 秒", float64(progress)/5, elapsed), 4*unit, unit*3/4, quiet)
+	case "saving":
+		line("正在生成离线报告…", 0, unit, ink)
 	case "error":
-		text(dc, reportErr, r, center, 24, 500, ink)
+		line(notice, 0, unit, ink)
+	case "done":
+		line(notice, -unit, min(unit, max(10, r.Right/30)), ink)
+		line("单击此窗口复测", unit, unit, green)
 	default:
-		text(dc, "点击左键就开始测试", r, center, 25, 500, ink)
+		line("单击开始，连续画圈", -unit, unit*3/2, green)
+		line("保持窗口在前台，约 10 秒后自动打开报告", unit*2, unit*3/4, quiet)
 	}
-}
-
-func trackRects(r rect) [2]rect {
-	w, h := r.Right, r.Bottom
-	zone := max(20, w/5)
-	margin := max(5, w/25)
-	return [2]rect{{margin, h / 7, margin + zone, h * 6 / 7}, {w - margin - zone, h / 7, w - margin, h * 6 / 7}}
-}
-func zoneAt(r rect, x, y int32) int {
-	for i, a := range trackRects(r) {
-		if x >= a.Left && x < a.Right && y >= a.Top && y < a.Bottom {
-			return i
-		}
-	}
-	return -1
 }

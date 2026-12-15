@@ -71,6 +71,7 @@ var shell = syscall.NewLazyDLL("shell32.dll")
 var ole = syscall.NewLazyDLL("ole32.dll")
 var (
 	defWindow        = user.NewProc("DefWindowProcW")
+	postMessage      = user.NewProc("PostMessageW")
 	regClass         = user.NewProc("RegisterClassW")
 	createWindow     = user.NewProc("CreateWindowExW")
 	showWindow       = user.NewProc("ShowWindow")
