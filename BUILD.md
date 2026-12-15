@@ -1,6 +1,30 @@
-## Build from source
+# Build MouseBench Motion 1.0 for Windows
 
-Use Go 1.26 and MinGW-w64 windres for the Windows version resource. The application uses the Go standard library. Run these commands in a POSIX shell with a Windows x64 cross-toolchain.
+For the ready-to-run version, [download the portable Windows x64 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.exe). The tools below are only needed to build from source.
+
+Clone the default branch and run the build in the repository root. For the exact 1.0 release source, use the [windows-motion-v1.0 tag](https://github.com/SvenKunkka/mousebench/tree/windows-motion-v1.0).
+
+```sh
+git clone https://github.com/SvenKunkka/mousebench.git
+cd mousebench
+```
+
+## Windows x64 with PowerShell
+
+Install Go 1.26 and the MinGW-w64 x64 toolchain. The Windows CI uses Go 1.26.12. Make sure go, windres and gcc are on PATH. The app uses the Go standard library. Compile the English version resource before building the EXE.
+
+```powershell
+windres -F pe-x86-64 -i version.rc -O coff -o version_windows_amd64.syso
+go test -v ./...
+go vet ./...
+$env:CGO_ENABLED = "0"
+go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-1.0-win-x64.exe .
+Get-FileHash .\MouseBench-Motion-1.0-win-x64.exe -Algorithm SHA256
+```
+
+## Cross-build with a POSIX shell
+
+Use Go 1.26 and the MinGW-w64 x64 cross-toolchain. The tests run on the build host. The vet and build commands target Windows x64.
 
 ```sh
 x86_64-w64-mingw32-windres -F pe-x86-64 -i version.rc -O coff -o version_windows_amd64.syso
@@ -8,5 +32,9 @@ go test ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet -buildvcs=false ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-1.0-win-x64.exe .
 ```
+
+## Verify the build
+
+The output is MouseBench-Motion-1.0-win-x64.exe. For an exact byte comparison, use the [published SHA-256 checksums](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/SHA256SUMS.txt). Toolchain versions can affect the binary. On Windows, check the file version (1.0.0.0), launch the app and follow the [user guide](MOTION.md).
 
 [Windows Raw Input overview](https://learn.microsoft.com/windows/win32/inputdev/about-raw-input). The earlier interaction was inspired by [mouse-performance-test](https://github.com/Kevin-Kevin/mouse-performance-test).
