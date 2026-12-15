@@ -24,7 +24,7 @@ func TestFixed(t *testing.T) {
 		s := fixed(hz)
 		r := analyze(s)
 		r.assess()
-		if r.Hz != float64(hz) || r.Status != complete || r.Stability != 1 || r.P5 != r.Hz || r.Motion != 8*hz || r.Rows != 9*hz || r.Preview == nil || r.Confidence != "高" || (r.MainMS == 200) != (hz < 400) {
+		if r.Hz != float64(hz) || r.Status != complete || r.Stability != 1 || r.P5 != r.Hz || r.Motion != 8*hz || r.Rows != 9*hz || r.Preview == nil || r.Confidence != "High" || (r.MainMS == 200) != (hz < 400) {
 			t.Fatalf("%d Hz %+v", hz, r)
 		}
 		for i, a := range r.Scales {
@@ -53,7 +53,7 @@ func TestSinglePauseAndMakeup(t *testing.T) {
 		r := d.Summary
 		baseline := analyze(fixed(hz))
 		baseline.assess()
-		if err != nil || len(r.Interruptions) != 1 || r.Gaps != 0 || r.Hz != float64(hz) || r.FullHz >= r.Hz || r.P5 != r.Hz || r.Stability != 1 || r.Consistency != 1 || s.elapsed != 10200*time.Millisecond || r.Active != 40 || r.Confidence != "中" || r.Preview == nil || *r.Preview != *baseline.Preview {
+		if err != nil || len(r.Interruptions) != 1 || r.Gaps != 0 || r.Hz != float64(hz) || r.FullHz >= r.Hz || r.P5 != r.Hz || r.Stability != 1 || r.Consistency != 1 || s.elapsed != 10200*time.Millisecond || r.Active != 40 || r.Confidence != "Medium" || r.Preview == nil || *r.Preview != *baseline.Preview {
 			t.Fatalf("makeup hz=%d full=%f mean=%f active=%d duration=%v", hz, r.FullHz, r.Hz, r.Active, s.elapsed)
 		}
 	}
@@ -79,7 +79,7 @@ func TestSlowAndTimeout(t *testing.T) {
 			t.Fatal("deadline")
 		}
 		d, err := process(s)
-		if err != nil || s.reason != timeout || d.Summary.Preview != nil || d.Summary.Confidence != "低" || len(s.events) != 15*hz {
+		if err != nil || s.reason != timeout || d.Summary.Preview != nil || d.Summary.Confidence != "Low" || len(s.events) != 15*hz {
 			t.Fatal(err, d.Summary)
 		}
 	}
@@ -92,7 +92,7 @@ func TestScoreBounds(t *testing.T) {
 	r := analyze(s)
 	r.Gaps = 1
 	r.assess()
-	if r.Confidence != "中" || r.Preview == nil || *r.Preview != 800 {
+	if r.Confidence != "Medium" || r.Preview == nil || *r.Preview != 800 {
 		t.Fatal("confidence scaled preview")
 	}
 }
@@ -146,7 +146,7 @@ func TestInvalidSessions(t *testing.T) {
 		}
 		r := analyze(s)
 		r.assess()
-		if r.Preview != nil || r.Confidence != "低" {
+		if r.Preview != nil || r.Confidence != "Low" {
 			t.Fatal(kind)
 		}
 		if kind == "multiple" && len(r.Interruptions) != 2 {

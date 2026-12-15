@@ -147,7 +147,7 @@ func saveReport(dir string, s *session) (string, error) {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, fmt.Sprintf("MouseBench-%s.html", time.Now().Format("20060102-150405.000000000")))
+	path := filepath.Join(dir, fmt.Sprintf("MouseBench-Motion-1.0-%s.html", time.Now().Format("20060102-150405.000000000")))
 	f, err := os.CreateTemp(dir, ".mousebench-*")
 	if err != nil {
 		return "", err

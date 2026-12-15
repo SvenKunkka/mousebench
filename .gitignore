@@ -2,3 +2,4 @@
 *.zip
 /Downloads/
 /build/
+/version_windows_amd64.syso

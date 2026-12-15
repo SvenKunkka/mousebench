@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>MouseBench · 运动回报分析</title>
+<title>MouseBench Motion 1.0 for Windows · Report</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1221;--panel:#111e32;--line:#293b53;--muted:#acbdd5;--ink:#f3f7ff;--cyan:#60e5dc;--violet:#b49aff;--red:#ff9280;--gold:#ffd38c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{width:min(1220px,94%);margin:auto;padding:18px 0 40px}
 header,nav,.row,.tools,.brand,.legend,.line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 header,.row{justify-content:space-between}
@@ -26,7 +26,7 @@ h2{font-size:18px;font-weight:600}
 h3{font-size:16px;margin-top:16px}
 .hero{display:grid;grid-template-columns:1.6fr repeat(4,1fr);align-items:center;gap:12px;padding:22px 4px 10px}
 .hero strong{font-size:clamp(28px,3vw,40px);line-height:1.25;font-weight:600;letter-spacing:-1px}
-.hero .score{font-size:clamp(54px,6vw,78px);color:var(--cyan);letter-spacing:-3px;line-height:1.08}
+.hero .score{font-size:clamp(54px,6vw,78px);color:var(--cyan);letter-spacing:-1.5px;line-height:1.08}
 #confidence{padding:3px 10px;color:var(--cyan);background:#163634;border-radius:6px;font-size:14px;letter-spacing:0;white-space:nowrap}
 #confidence.warn{color:var(--gold);background:#392e26}
 #reason{font-size:14px;color:var(--muted);margin:4px 4px 17px}
@@ -73,7 +73,13 @@ th{font-weight:500;color:var(--muted)}
 @media(max-width:600px){
  main{width:94%;padding-top:10px}
  .brand{font-size:18px;gap:6px}
- .brand small{display:none}
+ .brand small{display:block;font-size:11px;line-height:1.15}.brand{display:block}.brand svg{display:none}
+ .hero>div:first-child{display:block}.hero .line{justify-content:space-between}
+ .hero p{font-size:11px}
+ .hero{grid-template-columns:1.15fr 1fr .85fr 1fr}
+ .tools #range{font-size:11px}
+ .tools:has(#offset:not([hidden])) #range{width:100%;text-align:right}
+ table th{overflow-wrap:anywhere}
  header{padding-bottom:10px}
  .panel{padding:13px 10px}
  button,select{padding:6px 9px;font-size:13px}
@@ -95,61 +101,62 @@ th{font-weight:500;color:var(--muted)}
  table{font-size:11px}
  td,th{padding:7px 2px}
 }
+@media(max-width:360px){.hero{grid-template-columns:repeat(2,1fr)}nav{gap:5px}button{padding:6px 7px}}
 @media(max-width:380px){.hero .line small{display:none}.hero strong{font-size:20px}.hero .score{font-size:40px}.brand svg{display:none}}
 </style></head>
 <body><main>
-<header><div class="brand"><svg width="31" height="24" viewBox="0 0 31 24" fill="none" aria-hidden="true"><path d="M1 15H6L10 4L15 21L20 8L23 15H30" stroke="#60e5dc" stroke-width="3" stroke-linejoin="round"/></svg>MouseBench <small>运动回报分析</small></div>
-<nav><button id="retry" aria-controls="action">复测</button><button id="download">导出数据包</button></nav></header>
-<noscript>请在启用 JavaScript 的新版 Edge 或 Chrome 中打开此离线报告。</noscript>
+<header><div class="brand"><svg width="31" height="24" viewBox="0 0 31 24" fill="none" aria-hidden="true"><path d="M1 15H6L10 4L15 21L20 8L23 15H30" stroke="#60e5dc" stroke-width="3" stroke-linejoin="round"/></svg>MouseBench <small>Motion 1.0 for Windows</small></div>
+<nav><button id="retry" aria-controls="action">Retest</button><button id="download">Export ZIP</button></nav></header>
+<noscript>Open this report in a current version of Edge or Chrome with JavaScript enabled.</noscript>
 <p id="action" role="status" hidden></p>
 <div class="hero">
-<div><h1>连续运动参考分</h1><div class="line"><strong class="score" id="score">—</strong><span id="confidence"></span></div></div>
-<div><p>持续 Hz</p><strong id="hz">—</strong></div>
-<div><p>稳定性</p><strong id="stable">—</strong></div>
-<div><p>低谷 P5 <small>Hz</small></p><strong id="p5">—</strong></div>
-<div><p>全程均值 <small>Hz</small></p><strong id="full">—</strong></div>
+<div><h1>Continuous motion score</h1><div class="line"><strong class="score" id="score">—</strong><span id="confidence"></span></div></div>
+<div><p>Sustained Hz</p><strong id="hz">—</strong></div>
+<div><p>Stability</p><strong id="stable">—</strong></div>
+<div><p>P5 <small>Hz</small></p><strong id="p5">—</strong></div>
+<div><p>Full mean <small>Hz</small></p><strong id="full">—</strong></div>
 </div>
 <p id="reason"></p>
 <section class="panel">
-<div class="row"><div class="line"><h2>回报率波形</h2><small>Hz</small></div>
-<div class="group" id="scale" aria-label="回报率统计窗口"></div></div>
-<div class="chart"><canvas id="rate" aria-label="回报率波形，长空档处断开"></canvas></div>
-<div class="row"><div class="legend"><span class="cyan">━ 观察回报</span><span class="red" id="gapKey">▥ 长空档</span><span class="gold" id="shortKey">● 短间隙</span></div>
+<div class="row"><div class="line"><h2>Motion report rate</h2><small>Hz</small></div>
+<div class="group" id="scale" aria-label="Rate window"></div></div>
+<div class="chart"><canvas id="rate" aria-label="Motion report rate with breaks at long gaps"></canvas></div>
+<div class="row"><div class="legend"><span class="cyan">━ Report rate</span><span class="red" id="gapKey">▥ Long gap</span><span class="gold" id="shortKey">● Short gap</span></div>
 <small id="kept"></small></div>
 <div class="tools">
-<select id="zoom" aria-label="四图联动时间范围"><option value="0">全程</option><option value="2">2 秒</option><option value="0.5">0.5 秒</option><option value="0.1">0.1 秒</option></select>
-<input id="offset" type="range" aria-label="移动时间窗" min="0" max="1000" value="0" hidden>
+<select id="zoom" aria-label="Time range for all four charts"><option value="0">Full run</option><option value="2">2 s</option><option value="0.5">0.5 s</option><option value="0.1">0.1 s</option></select>
+<input id="offset" type="range" aria-label="Pan time range" min="0" max="1000" value="0" hidden>
 <small id="range"></small></div>
 <div id="breaks"></div>
 <p id="coverage"></p>
 </section>
 <div class="plots">
-<section class="panel"><div class="row"><h2>运动轨迹</h2><small>等比例 · counts</small></div>
-<div class="chart"><canvas id="path" aria-label="等比例累计运动轨迹"></canvas></div>
-<div class="row"><div class="legend"><span class="cyan">● 起点</span><span class="violet">◆ 终点</span></div><small id="extent"></small></div></section>
-<section class="panel"><div class="row"><h2>单次位移</h2><div class="legend"><span class="cyan">━ ΔX</span><span class="violet">━ ΔY</span>counts</div></div>
-<div class="chart"><canvas id="delta" aria-label="逐次 X 和 Y 相对位移"></canvas></div>
-<p>正负对称非线性刻度，保留极值。按时间窗放大查看单次位移。</p></section>
-<section class="panel"><div class="row"><h2>可用观察间隔</h2><small id="available"></small></div>
-<div class="chart"><canvas id="interval" aria-label="独立读取的运动事件观察间隔"></canvas></div>
-<p>毫秒对数刻度。批量读取和未知间隔留空，不推算硬件延迟。</p></section>
+<section class="panel"><div class="row"><h2>Motion path</h2><small>Equal scale · counts</small></div>
+<div class="chart"><canvas id="path" aria-label="Cumulative motion with equal axis scales"></canvas></div>
+<div class="row"><div class="legend"><span class="cyan">● Start</span><span class="violet">◆ End</span></div><small id="extent"></small></div></section>
+<section class="panel"><div class="row"><h2>Per-event movement</h2><div class="legend"><span class="cyan">━ ΔX</span><span class="violet">━ ΔY</span>counts</div></div>
+<div class="chart"><canvas id="delta" aria-label="Relative X and Y movement per event"></canvas></div>
+<p>Symmetric nonlinear scale. Zoom in to inspect individual events.</p></section>
+<section class="panel"><div class="row"><h2>Observed intervals</h2><small id="available"></small></div>
+<div class="chart"><canvas id="interval" aria-label="Time between individually read motion events"></canvas></div>
+<p>Log scale in milliseconds. Batched and unknown intervals are blank. Hardware latency cannot be inferred.</p></section>
 </div>
-<details id="detail"><summary>采样详情与分窗统计</summary>
+<details id="detail"><summary>Capture details and window statistics</summary>
 <p id="counts"></p><p id="quality"></p>
-<table><thead><tr><th>窗口 ms</th><th>保留 / 总数</th><th>均值 Hz</th><th>中位 Hz</th><th>P5 Hz</th><th>MAD Hz</th><th>低谷 ms</th></tr></thead><tbody id="scales"></tbody></table>
-<p>每个尺度独立统计预热后的完整窗口。低谷时长为低于该尺度中位数 80% 或零值的最长连续时间。跨空档重新计时。MAD 为中位绝对偏差。</p>
-<h3>运动强度分段</h3>
-<table><thead><tr><th>相对强度</th><th>200 ms 窗数</th><th>平均 counts/s</th><th>平均 Hz</th></tr></thead><tbody id="intensity"></tbody></table>
-<p>按保留的 200 ms 窗口路程三分位分组，边界相同时归入较低组。</p></details>
-<details><summary>参考分和可信度怎么算</summary>
-<p>预热 1 秒后，非零运动间隔达到 300 ms 记作长空档。首尾无运动时段同样处理。与空档重叠的整窗（含两端部分重叠的窗）不参与参考分。时间轴不拼接，低于 300 ms 的波动仍参与统计。全程均值包含空档。图中可切换观察尺度，参考分固定使用主窗。</p>
-<p>若保留的 200 ms 窗口中位数低于 400 Hz，主窗为 200 ms，否则为 50 ms。持续 Hz 是保留主窗的均值。稳定性为正中位数下，正值且与中位数相差不超过 10% 的窗口占比，容差至少一条报告。P5 为第 5 百分位。持续一致性用保留的 1 秒窗计算稳定性。</p>
-<p>未校准试验分按四项相加后四舍五入，每项系数限制在 0 到 1。持续回报占 400 × [log₂(持续 Hz / 125) / 6]，稳定性占 300 × 稳定性，低谷占 200 × [P5 / 主窗中位数]，持续一致性占 100 × 1 秒稳定性。</p>
-<p>可信度单独评估。单次长空档补足后仅供参考，不额外扣分。多次长空档、有效运动少于 8 秒、主窗保留不足 75%、保留少于 6 个整秒窗、读取异常、混鼠或其他低可信度情况不显示参考分。手速、鼠标设置和系统调度均会影响表现，不能据此推断实际丢包、延迟或 DPI。</p></details>
-<details id="compare"><summary>比较另一份报告</summary>
-<label>选择同协议离线 HTML　<input type="file" id="other" accept=".html"></label>
-<p id="comparison" role="status">请保持同一电脑、连接和运动条件。低可信度或旧版报告无法比较。</p></details>
-<footer>MB-MOTION-v2 · 本机离线分析 · 请用新版 Edge 或 Chrome 打开。报告内嵌完整数据，分享前请确认接收对象。</footer>
+<table><thead><tr><th>Bin<br>ms</th><th>Kept / all</th><th>Mean<br>Hz</th><th>Median<br>Hz</th><th>P5<br>Hz</th><th>MAD<br>Hz</th><th>Dip<br>ms</th></tr></thead><tbody id="scales"></tbody></table>
+<p>Each row uses complete windows after warm-up. Dip is the longest continuous stretch below 80% of the median or at zero. Long gaps break the streak. MAD is the median absolute deviation.</p>
+<h3>Motion intensity</h3>
+<table><thead><tr><th>Intensity</th><th>200 ms bins</th><th>Mean counts/s</th><th>Mean Hz</th></tr></thead><tbody id="intensity"></tbody></table>
+<p>Retained 200 ms windows are grouped by distance traveled. The two cutoffs are the first and second terciles. Ties stay in the lower group.</p></details>
+<details><summary>How the score and confidence work</summary>
+<p>After a one-second warm-up, a gap of 300 ms or longer between nonzero movements counts as a long gap. This includes leading and trailing silence. Each timescale excludes complete windows that overlap the gap, even partially. The timeline stays intact. Shorter fluctuations remain in the analysis. The full mean includes all gaps.</p>
+<p>The primary window is 200 ms if the median of retained 200 ms windows is below 400 Hz. Otherwise it is 50 ms. Changing the chart scale leaves the score unchanged. Sustained Hz is the mean of retained primary windows. P5 is their fifth percentile. Stability is the share of positive rates within 10% of a positive median, with a minimum tolerance of one report. Consistency uses the same rule on retained one-second windows.</p>
+<p>The uncalibrated reference score adds four terms, then rounds once. Each multiplier is limited to the range from zero to one. Rate contributes 400 × [log₂(sustained Hz / 125) / 6], stability 300 × stability, low-end performance 200 × [P5 / max(1, median Hz)] and consistency 100 × consistency.</p>
+<p>Confidence is independent of the score. A single long gap lowers confidence without a second penalty once motion time is complete. Low confidence hides the score. This includes repeated long gaps, under eight seconds of active motion, under 75% primary coverage, fewer than six retained one-second windows, read errors or multiple mice. Hand movement, settings and system scheduling affect results. The measurements cannot establish hardware latency, packet loss or DPI.</p></details>
+<details id="compare"><summary>Compare another report</summary>
+<label>Choose a local MB-MOTION-v2 report <input type="file" id="other" accept=".html"></label>
+<p id="comparison" role="status">Use the same PC, connection and motion conditions. Reports with low confidence or a different protocol cannot be compared.</p></details>
+<footer>MouseBench Motion 1.0 for Windows · MB-MOTION-v2 · Offline report. Open in a current version of Edge or Chrome. This file contains the full recording. Share it only with trusted recipients.</footer>
 </main>
 <script type="application/json" id="data">__MOUSEBENCH_JSON__</script>
 <script>
@@ -163,35 +170,35 @@ for(let i=1;i<points.length;i++){
  const a=points[i-1][0],b=points[i][0];
  if(b-a>=5e7&&b-a<3e8)short.push([a/1e9,b/1e9]);
 }
-put('score',r.Preview??'—');put('confidence','可信度 '+r.Confidence);
-for(const id of ['confidence','reason'])$(id).classList.toggle('warn',r.Confidence!=='高');
+put('score',r.Preview??'—');put('confidence',r.Confidence+' confidence');
+for(const id of ['confidence','reason'])$(id).classList.toggle('warn',r.Confidence!=='High');
 if(main.Kept&&r.Motion){put('hz',fmt(r.Hz));put('stable',pct(r.Stability));put('p5',fmt(r.P5))}
 if(duration)put('full',fmt(r.FullHz));
-put('reason',(r.Replay?'原始数据回放 · ':'')+(r.Preview==null?'本轮不计分 · ':'未校准试验分 · ')+r.Reasons.join('。'));
-put('coverage','正式段 '+duration.toFixed(1)+' 秒，累计有效运动 '+(r.Active/5).toFixed(1)+' 秒。主窗 '+main.MS+' ms，有效覆盖 '+pct(r.Coverage)+'（'+main.Kept+' / '+main.Rates.length+'）。');
+put('reason',(r.Replay?'Recording replay · ':'')+(r.Preview==null?'Score withheld · ':'Uncalibrated reference score · ')+r.Reasons.join(' '));
+put('coverage',duration.toFixed(1)+' s measured · '+(r.Active/5).toFixed(1)+' s active · '+pct(r.Coverage)+' coverage ('+main.Kept+' of '+main.Rates.length+' primary windows at '+main.MS+' ms)');
 $('gapKey').hidden=!gaps.length;$('shortKey').hidden=!short.length;
 for(const [list,long] of [[gaps,true],[short,false]]){
  for(const [a,b] of list.slice(0,long?list.length:4)){
   const p=document.createElement('p'),title=document.createElement(long?'b':'span');
-  title.textContent=(long?'长空档 ':'短间隙 ')+Number(((b-a)*1000).toFixed(2))+' ms　';
-  p.append(title,a.toFixed(4)+' – '+b.toFixed(4)+' 秒。'+(long?'原因未知，重叠窗口不计入参考分。':'保留在统计中。'));
+  title.textContent=(long?'Long gap ':'Short gap ')+Number(((b-a)*1000).toFixed(2))+' ms  ';
+  p.append(title,a.toFixed(4)+' – '+b.toFixed(4)+' s. '+(long?'Cause unknown. Overlapping windows are excluded from the score.':'Included in the statistics.'));
   $('breaks').append(p);
  }
 }
-if(short.length>4)$('breaks').append('另有 '+(short.length-4)+' 次短间隙，见原始数据。');
-put('counts','原始记录 '+r.Rows+' 条（含预热）。预热后，D'+r.Device+' 非零运动 '+r.Motion+' 条，零移动 '+r.Zero+' 条，其他设备 '+r.Other+' 条，无法归属或绝对坐标 '+r.Excluded+' 条。');
-put('quality',r.Reasons.join('。')+'。多条同批占比 '+pct(r.BatchRatio)+'，队列读取 '+r.Buffered+' 条，可用间隔 '+r.Intervals+' 个，50 至不足 300 ms 的短间隙共 '+r.Gaps+' 次，读取异常 '+r.ReadErrors+' 次。持续一致性 '+pct(r.Consistency)+'。');
+if(short.length>4)$('breaks').append((short.length-4)+' more short gaps are listed in the raw data.');
+put('counts',r.Rows+' raw events including warm-up. After warm-up, device D'+r.Device+' recorded '+r.Motion+' motion events and '+r.Zero+' stationary events. Other devices contributed '+r.Other+' events. Absolute or unidentified events totaled '+r.Excluded+'.');
+put('quality',r.Reasons.join(' ')+' Batched events accounted for '+pct(r.BatchRatio)+' of motion reports. There were '+r.Buffered+' queued events, '+r.Intervals+' usable intervals, '+r.Gaps+' short gaps (50 to under 300 ms) and '+r.ReadErrors+' read errors. One-second consistency was '+pct(r.Consistency)+'.');
 function row(id,values){const line=$(id).insertRow();for(const v of values)line.insertCell().textContent=v}
 for(const a of r.Scales)row('scales',[a.MS,a.Kept+' / '+a.Rates.length,...(a.Kept?[fmt(a.Mean),fmt(a.Median),fmt(a.P5),fmt(a.MAD),a.LongestLowMS]:['—','—','—','—','—'])]);
-r.Intensity.forEach((a,i)=>row('intensity',['低中高'[i],a.Windows,...[a.Distance,a.Reports].map(n=>a.Windows?fmt(n*5/a.Windows):'—')]));
+r.Intensity.forEach((a,i)=>row('intensity',[['Low','Medium','High'][i],a.Windows,...[a.Distance,a.Reports].map(n=>a.Windows?fmt(n*5/a.Windows):'—')]));
 function statusLine(s){$('action').hidden=false;put('action',s)}
 $('download').onclick=()=>{
  const a=document.createElement('a'), bytes=Uint8Array.from(atob(data.Export),c=>c.charCodeAt(0));
  a.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));a.download='MouseBench-motion-v2.zip';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
- statusLine('请查看浏览器下载记录。包内含 raw.csv、summary.json 和可选补录表 metadata.csv。文件只保存在本机。');
+ statusLine('Check your downloads for a ZIP containing raw.csv, summary.json and the optional metadata.csv template. Nothing is uploaded.');
 };
-$('retry').onclick=()=>{statusLine('切回 MouseBench 程序，单击窗口再画圈。若程序已关闭，请重新运行 EXE。离线网页不能启动采集。')};
+$('retry').onclick=()=>{statusLine('Return to MouseBench Motion and click once to start another run. If the app is closed, reopen the EXE. This offline report cannot start a capture.')};
 $('other').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
@@ -199,10 +206,12 @@ $('other').onchange=async e=>{
   if(i<0)throw Error();
   const b=JSON.parse(text.slice(i+tag.length,text.indexOf('</scr'+'ipt>',i))).Summary;
   if(b.Protocol!==r.Protocol || ![b.Hz,b.P5,b.Stability,b.MainMS].every(Number.isFinite))throw Error();
-  if([b,r].some(a=>!['高','中'].includes(a.Confidence)))return put('comparison','含低可信度报告，请先复测。');
+  // Older reports used localized confidence values with the same protocol.
+  const level=x=>({'\u9ad8':'High','\u4e2d':'Medium','\u4f4e':'Low'}[x.Confidence]||x.Confidence);
+  if([b,r].some(a=>!['High','Medium'].includes(level(a))))return put('comparison','Low confidence. Repeat the test before comparing.');
   if(![r.Preview,b.Preview].every(Number.isFinite))throw Error();
-  put('comparison',([r,b].some(a=>a.Confidence==='中')?'含中可信度报告，建议复测。':'')+'本次 / 另一次　参考分 '+r.Preview+' / '+b.Preview+'，持续 '+fmt(r.Hz)+' / '+fmt(b.Hz)+' Hz，稳定性 '+pct(r.Stability)+' / '+pct(b.Stability)+'，P5 '+fmt(r.P5)+' / '+fmt(b.P5)+' Hz。主窗口 '+r.MainMS+' / '+b.MainMS+' ms。');
- }catch{put('comparison','无法比较。请选择 MB-MOTION-v2 的完整 HTML 报告。')}
+  put('comparison',([r,b].some(a=>level(a)==='Medium')?'Medium confidence. Repeat for confirmation. ':'')+'Current / other report · Score '+r.Preview+' / '+b.Preview+' · Sustained '+fmt(r.Hz)+' / '+fmt(b.Hz)+' Hz · Stability '+pct(r.Stability)+' / '+pct(b.Stability)+' · P5 '+fmt(r.P5)+' / '+fmt(b.P5)+' Hz · Primary windows '+r.MainMS+' / '+b.MainMS+' ms');
+ }catch{put('comparison','Cannot compare. Select a complete MB-MOTION-v2 HTML report.')}
 };
 const turquoise='#60e5dc',violet='#b49aff',coral='#ff9280',gold='#ffd38c',grid='#2a3c55',muted='#adbed5';
 const ids=['rate','path','delta','interval'];
@@ -256,7 +265,7 @@ function frame(id){
    for(let xx=x1-H;xx<x2;xx+=9)line(xx,b,xx+H,u,'#ff928033');
    c.restore();
    line(x1,u,x1,b,coral);line(x2,u,x2,b,coral);
-   if(id==='rate')label('空档 '+fmt((z-a)*1000)+' ms',Math.max(l+36,Math.min(e-42,(x1+x2)/2)),14,coral);
+   if(id==='rate')label('Gap '+fmt((z-a)*1000)+' ms',Math.max(l+36,Math.min(e-42,(x1+x2)/2)),14,coral);
   }
  }
  function hover(f){
@@ -264,7 +273,7 @@ function frame(id){
    const x=ev.offsetX,t=lo+(hi-lo)*(x-l)/W;
    if(x<l||x>=e)return hide(canvas);
    const g=gaps.find(([a,z])=>a<t&&t<z);
-   const text=g?'长空档 · 原因未知\n'+g[0].toFixed(4)+' – '+g[1].toFixed(4)+' s':f(t);
+   const text=g?'Long gap · Cause unknown\n'+g[0].toFixed(4)+' – '+g[1].toFixed(4)+' s':f(t);
    if(text)tip(canvas,x,ev.offsetY,text);else hide(canvas);
   };
  }
@@ -273,7 +282,7 @@ function frame(id){
 function wave(){
  const {c,l,u,b,e,H,X,axes,label,dot,hover}=frame('rate');
  const step=scale.MS/1000,rate=scale.Rates;
- put('kept',scale.MS+' ms 窗 · 保留 '+scale.Kept+' / '+rate.length);
+ put('kept',scale.MS+' ms windows · Kept '+scale.Kept+' / '+rate.length);
  const max=Math.max(4,...rate),unit=10**Math.max(0,Math.floor(Math.log10(max))-1);
  const tick=Math.ceil(max*1.04/4/unit)*unit;
  const Y=v=>b-H*v/(4*tick);
@@ -298,16 +307,16 @@ function wave(){
   const t=(a+z)/2,i=Math.floor(t/step);
   if(t>=lo&&t<hi&&i<rate.length&&!scale.Omit[i])dot(X(t),Y(rate[i]),4,gold);
  }
- if(!r.Motion)label('无非零运动记录',(l+e)/2,u+H/2);
+ if(!r.Motion)label('No motion detected',(l+e)/2,u+H/2);
  hover(t=>{
   const i=Math.floor(t/step);
-  if(i>=rate.length)return '尾段不足一个完整窗口';
-  return (i*step).toFixed(2)+' – '+((i+1)*step).toFixed(2)+' s\n'+rate[i]+' Hz'+(scale.Omit[i]?' · 空档边界窗，已排除':'');
+  if(i>=rate.length)return 'Incomplete final window';
+  return (i*step).toFixed(2)+' – '+((i+1)*step).toFixed(2)+' s\n'+rate[i]+' Hz'+(scale.Omit[i]?' · Excluded boundary window':'');
  });
 }
 function trajectory(){
  const {canvas,c,w,h,l,W,H,line,dot,label}=frame('path');
- if(!visible.length){put('extent','');return label('所选时段无运动样本',w/2,h/2)}
+ if(!visible.length){put('extent','');return label('No motion in this range',w/2,h/2)}
  let xl=Infinity,xh=-Infinity,yl=Infinity,yh=-Infinity;
  for(const [,x,y] of visible){xl=Math.min(xl,x);xh=Math.max(xh,x);yl=Math.min(yl,y);yh=Math.max(yh,y)}
  const k=Math.min((W-14)/Math.max(1,xh-xl),(H-14)/Math.max(1,yh-yl));
@@ -353,7 +362,7 @@ function delta(){
  const mid=Math.max(1,fmt(Math.sinh(Math.asinh(max)/2)));
  const Y=n=>u+H/2-Math.asinh(n)*H/2/Math.asinh(max);
  axes(max>2?[-max,-mid,0,mid,max]:[-max,0,max],Y);
- if(!visible.length)return label('所选时段无运动样本',l+W/2,b-H/2);
+ if(!visible.length)return label('No motion in this range',l+W/2,b-H/2);
  for(const j of [3,4]){
   c.strokeStyle=j===3?'#60e5dcaa':'#b49affaa';c.lineWidth=1;c.beginPath();
   for(const p of visible){
@@ -368,12 +377,12 @@ function intervals(){
  const {c,l,W,b,H,X,axes,hover,label}=frame('interval');
  let min=Infinity,max=0;
  for(const p of valid){min=Math.min(min,p[5]/1e6);max=Math.max(max,p[5]/1e6)}
- put('available',valid.length+' 个间隔 · ms');
+ put('available',valid.length+' intervals · ms');
  const first=valid.length?Math.floor(Math.log10(min)):-2,last=valid.length?Math.max(first+1,Math.ceil(Math.log10(max))):1;
  const Y=n=>b-(Math.log10(n)-first)*H/(last-first);
  const ticks=[];for(let i=first;i<=last;i+=Math.ceil((last-first)/5))ticks.push(Number((10**i).toPrecision(2)));
  axes(ticks,Y);
- if(!valid.length)return label('所选时段无可用间隔',l+W/2,b-H/2);
+ if(!valid.length)return label('No usable intervals in this range',l+W/2,b-H/2);
  for(const p of valid){
   const ms=p[5]/1e6,size=ms>=50?5:2;
   c.fillStyle=ms>=300?coral:ms>=50?gold:'#73c7ffc9';
@@ -385,7 +394,7 @@ function render(){
  const end=Math.max(.001,duration),span=Math.min(end,Number($('zoom').value)||end);
  lo=(end-span)*Number($('offset').value)/1000;hi=lo+span;
  $('offset').hidden=span>=end;
- put('range','四图联动　'+lo.toFixed(2)+' – '+hi.toFixed(2)+' s');
+ put('range','All charts · '+lo.toFixed(2)+' – '+hi.toFixed(2)+' s');
  Array.from($('scale').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(r.Scales[i]===scale)));
  visible=points.filter(p=>p[0]>=lo*1e9&&p[0]<hi*1e9);
  valid=visible.filter(p=>p[5]>0);

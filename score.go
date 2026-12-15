@@ -20,6 +20,7 @@ type intensity struct {
 	Distance         float64
 }
 type result struct {
+	Application                                                  string
 	Protocol, Status, Confidence                                 string
 	Replay                                                       bool
 	Reasons                                                      []string
@@ -97,7 +98,7 @@ func preview(hz, stable, floor, consistent float64) int {
 
 // Replay every event after capture. Short gaps and other low windows stay in the statistics.
 func analyze(s *session) result {
-	r := result{Protocol: protocol, Replay: s.replay, Status: s.reason, Device: s.id, Rows: len(s.events), Active: s.active, ElapsedNS: int64(s.elapsed), ReadErrors: s.errors, Confidence: "高"}
+	r := result{Application: appTitle, Protocol: protocol, Replay: s.replay, Status: s.reason, Device: s.id, Rows: len(s.events), Active: s.active, ElapsedNS: int64(s.elapsed), ReadErrors: s.errors, Confidence: "High"}
 	span := max(0, s.elapsed-warmup)
 	for _, ms := range []int{10, 50, 200, 1000} {
 		r.Scales = append(r.Scales, scale{MS: ms, Rates: make([]float64, int(span.Milliseconds())/ms)})
@@ -188,52 +189,52 @@ func (r *result) assess() {
 	warn := func(low bool, msg string) {
 		r.Reasons = append(r.Reasons, msg)
 		if low {
-			r.Confidence = "低"
-		} else if r.Confidence == "高" {
-			r.Confidence = "中"
+			r.Confidence = "Low"
+		} else if r.Confidence == "High" {
+			r.Confidence = "Medium"
 		}
 	}
 	if r.Status != complete {
 		warn(true, r.Status)
 	}
 	if r.ReadErrors > 0 {
-		warn(true, "系统读取异常")
+		warn(true, "Windows reported an input read error.")
 	}
 	if r.Other > 0 {
-		warn(true, "出现其他鼠标输入，请只用一只鼠标")
+		warn(true, "Multiple mice detected. Use one mouse and repeat.")
 	}
 	if r.Excluded > 0 {
-		warn(false, "含无法归属或绝对坐标输入")
+		warn(false, "Some events had no device ID or used absolute coordinates.")
 	}
 	if r.BatchRatio > .10 {
-		warn(r.BatchRatio > .50, "批量读取较多，短间隔不确定")
+		warn(r.BatchRatio > .50, "Frequent batches limit short-interval measurements.")
 	}
 	if r.Buffered > r.Motion/4 {
-		warn(r.Buffered > r.Motion*3/4, "队列中待取的输入较多")
+		warn(r.Buffered > r.Motion*3/4, "Many events were read from the input queue.")
 	}
 	switch len(r.Interruptions) {
 	case 0:
 	case 1:
-		warn(false, "有一次长空档，原因未知，建议复测")
+		warn(false, "One long gap of unknown origin. Repeat for confirmation.")
 	default:
-		warn(true, "多次长空档，请重新采集")
+		warn(true, "Multiple long gaps. Run the test again.")
 	}
 	if r.Gaps > 0 {
-		warn(r.Gaps >= 4, "短间隙已保留在统计中")
+		warn(r.Gaps >= 4, "Short gaps remain in the statistics.")
 	}
 	if r.Status == complete && (r.Active < targetWindows || r.Coverage < .75 || r.Scales[3].Kept < 6) {
-		warn(true, "有效覆盖不足，请继续画圈补足")
+		warn(true, "Insufficient coverage. Repeat with continuous motion.")
 	}
 	if n := r.Scales[2].Kept; r.Status == complete && r.Active*10 < n*9 {
-		warn(r.Active*4 < n*3, "持续运动不足，请加快画圈")
+		warn(r.Active*4 < n*3, "Too little sustained motion. Draw circles faster.")
 	}
 	if r.Motion > 0 && r.Zero > r.Motion/4 {
-		warn(r.Zero > r.Motion, "零移动较多")
+		warn(r.Zero > r.Motion, "Many reports contained no movement.")
 	}
-	if r.Confidence == "高" {
-		r.Reasons = append(r.Reasons, "运动充分，未触发质量警告")
+	if r.Confidence == "High" {
+		r.Reasons = append(r.Reasons, "Sufficient motion. No quality warnings.")
 	}
-	if r.Confidence != "低" && r.Motion > 0 {
+	if r.Confidence != "Low" && r.Motion > 0 {
 		median := r.Scales[2].Median
 		if r.MainMS == 50 {
 			median = r.Scales[1].Median

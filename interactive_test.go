@@ -74,7 +74,7 @@ func TestFullReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	html, err := reportHTML(d)
-	if err != nil || strings.Contains(html, "__MOUSEBENCH_JSON__") || strings.Contains(html, "综合分") || !strings.Contains(html, protocol) || strings.Contains(html, "https://") {
+	if err != nil || strings.Contains(html, "__MOUSEBENCH_JSON__") || !strings.Contains(html, appTitle) || !strings.Contains(html, `lang="en"`) || !strings.Contains(html, protocol) || strings.Contains(html, "https://") {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()

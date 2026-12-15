@@ -57,13 +57,13 @@ func main() {
 	c := wndClass{Proc: syscall.NewCallback(windowProc), Instance: instance, Cursor: cursor, Bk: paper, Class: class}
 	cls, _, _ := regClass.Call(uintptr(unsafe.Pointer(&c)))
 	if cls == 0 {
-		fail("无法创建窗口类。")
+		fail("Could not register the application window.")
 		return
 	}
 	// Large enough to move naturally; in-window capture has no global hook.
-	hwnd, _, _ := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(ws("MouseBench"))), 0x00cf0000, 0x80000000, 0x80000000, 880, 590, 0, 0, instance, 0)
+	hwnd, _, _ := createWindow.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(ws(appTitle))), 0x00cf0000, 0x80000000, 0x80000000, 880, 590, 0, 0, instance, 0)
 	if hwnd == 0 {
-		fail("无法创建 MouseBench 窗口。")
+		fail("Could not open MouseBench Motion.")
 		return
 	}
 
@@ -72,7 +72,7 @@ func main() {
 	engineReady = ok != 0
 	if !engineReady {
 		state = "error"
-		notice = "无法读取鼠标输入，请重新打开程序"
+		notice = "Mouse input unavailable. Restart the app."
 	}
 	showWindow.Call(hwnd, 5)
 	updateWindow.Call(hwnd)
@@ -88,7 +88,7 @@ func main() {
 	deleteObj.Call(paper)
 }
 func fail(s string) {
-	messageBox.Call(0, uintptr(unsafe.Pointer(ws(s))), uintptr(unsafe.Pointer(ws("MouseBench"))), 0x10)
+	messageBox.Call(0, uintptr(unsafe.Pointer(ws(s))), uintptr(unsafe.Pointer(ws(appTitle))), 0x10)
 }
 func dirty(h handle) { invalidate.Call(h, 0, 0) }
 
@@ -105,11 +105,11 @@ func start(h handle) {
 	}
 	record = newSession(time.Now())
 	liveHz, progress, elapsed = 0, 0, 0
-	prompt = "预热，请连续画圈"
+	prompt = "Warm up with steady circles"
 	state = "run"
 	capture.Call(h)
 	if id, _, _ := setTimer.Call(h, 1, 100, 0); id == 0 {
-		finish(h, "计时器不可用")
+		finish(h, "Timer unavailable.")
 	}
 	dirty(h)
 }
@@ -151,14 +151,14 @@ func showResult(h handle) {
 	state = "done"
 	notice = r.reason
 	if r.err != nil {
-		notice = "报告保存失败，请检查下载目录的写入权限"
+		notice = "Cannot save the report. Check Downloads permissions."
 	} else if r.reason == complete || r.reason == timeout {
 		code, _, _ := shellExecute.Call(h, uintptr(unsafe.Pointer(ws("open"))), uintptr(unsafe.Pointer(ws(r.path))), 0, 0, 1)
 		if code <= 32 {
-			notice = "请在下载文件夹的 MouseBench 中打开 HTML"
+			notice = "Open the HTML report in Downloads / MouseBench."
 		}
 	} else {
-		notice += "，记录已保存至下载文件夹的 MouseBench"
+		notice += " Saved in Downloads / MouseBench."
 	}
 	dirty(h)
 }
@@ -228,13 +228,13 @@ func tick(h handle) {
 		liveHz = b.reports * 5
 		switch {
 		case record.elapsed < warmup:
-			prompt = "预热，请连续画圈"
+			prompt = "Warm up with steady circles"
 		case record.elapsed-record.lastMotion >= longGap:
-			prompt = "计时暂停，继续画圈补足运动"
+			prompt = "Paused. Resume drawing circles."
 		case !b.enough():
-			prompt = "运动量不足，请加快并画大圈"
+			prompt = "Draw larger circles a little faster"
 		default:
-			prompt = "保持速度，连续画圈"
+			prompt = "Keep drawing steady circles"
 		}
 	}
 	progress = record.active
@@ -258,14 +258,14 @@ func windowProc(h handle, m uint32, w, l uintptr) uintptr {
 		return 0
 	case wmKeyDown:
 		if w == 27 {
-			finish(h, "已取消")
+			finish(h, "Canceled.")
 			return 0
 		}
 	case wmKillFocus:
-		finish(h, "窗口失焦")
+		finish(h, "Window lost focus.")
 	case wmInputDeviceChange:
 		if w == 2 && state == "run" && l != 0 && l == record.selected {
-			finish(h, "鼠标已断开，请重连")
+			finish(h, "Reconnect the mouse.")
 		}
 	case wmInput:
 		if state == "run" {
@@ -287,7 +287,7 @@ func windowProc(h handle, m uint32, w, l uintptr) uintptr {
 	return a
 }
 func font(size, weight int32) handle {
-	f, _, _ := newFont.Call(i32(-size), 0, 0, 0, i32(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(ws("Microsoft YaHei UI"))))
+	f, _, _ := newFont.Call(i32(-size), 0, 0, 0, i32(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(ws("Segoe UI"))))
 	return f
 }
 func text(h handle, s string, r rect, flags uint32, size, weight int32, col uintptr) {
@@ -316,23 +316,25 @@ func paintWindow(h handle) {
 		area := r
 		area.Top += offset
 		area.Bottom += offset
-		text(dc, str, area, center, size, 550, color)
+		// Leave room for the longer English prompts when the window is resized.
+		fit := (r.Right - 24) * 10 / max(1, int32(len([]rune(str)))*6)
+		text(dc, str, area, center, min(size, max(9, fit)), 550, color)
 	}
 	unit := max(10, min(24, min(r.Bottom/12, r.Right/24)))
 	switch state {
 	case "run":
 		line(fmt.Sprintf("%d Hz", liveHz), -unit, unit*3, green)
 		line(prompt, 2*unit, unit, ink)
-		line(fmt.Sprintf("有效运动 %.1f / 8 秒    ·    用时 %d / 15 秒", float64(progress)/5, elapsed), 4*unit, unit*3/4, quiet)
+		line(fmt.Sprintf("Motion %.1f / 8 s     ·     Elapsed %d / 15 s", float64(progress)/5, elapsed), 4*unit, unit*3/4, quiet)
 	case "saving":
-		line("正在生成离线报告…", 0, unit, ink)
+		line("Saving your offline report…", 0, unit, ink)
 	case "error":
 		line(notice, 0, unit, ink)
 	case "done":
 		line(notice, -unit, min(unit, max(10, r.Right/30)), ink)
-		line("单击此窗口复测", unit, unit, green)
+		line("Click here to run again", unit, unit, green)
 	default:
-		line("单击开始，连续画圈", -unit, unit*3/2, green)
-		line("保持窗口在前台，约 10 秒后自动打开报告", unit*2, unit*3/4, quiet)
+		line("Click once and draw circles", -unit, unit*3/2, green)
+		line("Keep this window active. Your report opens in about 10 seconds.", unit*2, unit*3/4, quiet)
 	}
 }

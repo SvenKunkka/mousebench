@@ -13,8 +13,9 @@ const (
 	window        = 200 * time.Millisecond
 	targetWindows = 40
 	deadline      = 15 * time.Second
-	complete      = "完成"
-	timeout       = "超时，运动量不足"
+	appTitle      = "MouseBench Motion 1.0 for Windows"
+	complete      = "Complete"
+	timeout       = "Time limit reached. Keep moving and try again."
 )
 
 type event struct {

@@ -1,27 +1,28 @@
-# MouseBench · Windows 运动回报快测
+# MouseBench
 
-[下载 Windows x64 便携测试版](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1-preview.2)　[中文操作与数据说明](README.zh-CN.md)
+MouseBench measures mouse report rates on macOS and Windows. The [main project](https://github.com/SvenKunkka/mousebench/tree/main) uses mb-2 to score wired and 2.4 GHz modes separately. This branch contains MouseBench Motion 1.0 for Windows, a standalone motion benchmark with an offline report.
 
-参考分和长空档记录分开显示。回报率、等比例轨迹、单次位移、观察间隔四图默认展开，支持联动缩放。
+MouseBench 是适用于 macOS 和 Windows 的鼠标回报测试工具。[主项目](https://github.com/SvenKunkka/mousebench/tree/main) 使用 mb-2 对有线和 2.4 GHz 模式分别评分。本分支提供独立的 Windows 运动回报测试工具 MouseBench Motion 1.0，支持离线查看报告。
 
-单击开始，连续画圈约 10 秒，自动生成离线报告。直接运行 EXE，也可以下载 ZIP 后全部解压。无需安装依赖。此分支单独试验 MB-MOTION-v2，旧版报告不能直接比较。
+## MouseBench Motion 1.0 for Windows
 
-## Windows motion preview
+[Download the portable x64 EXE](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.exe) · [ZIP with instructions](https://github.com/SvenKunkka/mousebench/releases/download/windows-motion-v1.0/MouseBench-Motion-1.0-win-x64.zip) · [Release and checksums](https://github.com/SvenKunkka/mousebench/releases/tag/windows-motion-v1.0) · [Full guide](MOTION.md)
 
-Run the portable x64 EXE. Click inside the window once, then draw continuous circles with one mouse. Keep the window focused. The app saves a standalone report in Downloads/MouseBench after a one-second warmup and about eight seconds of active movement, with a 15-second total limit. Open in a recent Edge or Chrome. Select 导出数据包 for a local ZIP of all events, summary and optional metadata. There is no upload.
+1. Run the EXE. No installation or additional runtime is required.
+2. Click once and draw steady circles with one mouse. Keep the window active. The test collects eight seconds of movement after a one-second warm-up, with a total limit of 15 seconds.
+3. Review the four linked charts in the standalone HTML report. Select **Export ZIP** to save all recorded events, statistics and an optional metadata template locally.
 
-Gaps of at least 300 ms pause the activity counter. Each timescale independently omits whole overlapping windows from statistics. The full timeline and raw data remain available. Compare the retained-window rate with the full-session mean. Repeated long gaps or insufficient coverage suppress the experimental reference score.
-
-Windows-observed nonzero motion depends on the hand, device settings and host scheduling. This protocol has no whole-mouse score. The optional experimental motion score and quality gates need physical calibration. Compare only like-for-like MB-MOTION-v2 sessions.
+The reference score describes continuous motion observed by Windows. Confidence is reported separately. The score has not been calibrated against physical devices. Compare only MB-MOTION-v2 reports under equivalent conditions.
 
 ## Build from source
 
-Go 1.26, standard library only. POSIX shell commands for tests and Windows cross-build:
+Use Go 1.26 and MinGW-w64 windres for the Windows version resource. The application uses the Go standard library. Run these commands in a POSIX shell with a Windows x64 cross-toolchain.
 
 ```sh
+x86_64-w64-mingw32-windres -F pe-x86-64 -i version.rc -O coff -o version_windows_amd64.syso
 go test ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet -buildvcs=false ./...
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-win-x64.exe .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-H windowsgui -s -w" -o MouseBench-Motion-1.0-win-x64.exe .
 ```
 
 [Windows Raw Input overview](https://learn.microsoft.com/windows/win32/inputdev/about-raw-input). The earlier interaction was inspired by [mouse-performance-test](https://github.com/Kevin-Kevin/mouse-performance-test).
