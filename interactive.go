@@ -17,6 +17,12 @@ import (
 //go:embed report.html
 var reportTemplate string
 
+//go:embed visuals.js
+var visualsJS string
+
+//go:embed media.js
+var mediaJS string
+
 const columns = "seq,device,observed_ns,batch,batch_size,dx,dy,x,y,distance_counts,mouse_flags,buttons,raw_buttons,input,quality,interval_ns,phase,source"
 const metadata = "model,nominal_hz,dpi,connection,firmware,round\r\n,,,,,\r\n"
 
@@ -133,7 +139,8 @@ func reportHTML(d reportData) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.Replace(reportTemplate, "__MOUSEBENCH_JSON__", string(j), 1), nil
+	page := strings.NewReplacer("__MOTION_LAB__", visualsJS, "__MOTION_MEDIA__", mediaJS).Replace(reportTemplate)
+	return strings.Replace(page, "__MOUSEBENCH_JSON__", string(j), 1), nil
 }
 func saveReport(dir string, s *session) (string, error) {
 	d, err := process(s)

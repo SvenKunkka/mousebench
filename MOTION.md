@@ -16,6 +16,17 @@ Switch report layouts at the top. A · Orbit opens first and highlights the path
 
 Hatching marks long gaps of unknown cause. Dots identify short gaps between 50 and 300 ms. The full mean includes all time after warm-up. Sustained Hz is the mean of retained primary windows. Coverage is the proportion of complete primary windows retained.
 
+### Explore a run
+
+- Motion Signature draws cumulative movement with equal scales. Start and end markers identify the visible range. Breaks of 50 ms or more interrupt the line.
+- Motion Replay follows measurement time at 0.1×, 0.25×, 0.5×, 1× or 2×. Play, pause or drag the slider. A gap interrupts the moving marker. The score appears at the end if available. Reduced motion disables the particle trail. Playback and automatic rotation require a manual start.
+- Speed Map colors the path by relative travel per 10 ms in counts/s. The last partial window uses its actual duration. Hover or touch to see time, displacement and the report rate in the selected window. Speed depends on mouse settings.
+- Motion Density shows the frequency of cumulative positions or per-event ΔX and ΔY pairs. Color uses a smoothed log histogram. The contours highlight repeated pairs.
+- Direction Radar adds distance in 36 sectors of 10 degrees. Up corresponds to negative input Y. Each stack separates speed into three equal ranges of the full-run peak.
+- 3D Motion Helix uses position on X and Y and measurement time on Z. Drag or use arrow keys to rotate. Zoom, turn on automatic rotation or pause it.
+- XY Oscilloscope offers split tracks, an overlay and an XY plot. Toggle X and Y in time views. Choose a shorter time span to inspect events. Enable Measure Δt and click two samples or use arrow keys and Enter. The display preserves individual samples, including extrema. Events observed together can share a timestamp.
+- Polling Spectrum shows time against individually observable intervals. Switch to Scatter for individual dots. Batch intervals without separate observations remain blank.
+
 The X and Y movement tracks share a time axis. The interval chart uses a log scale and a side histogram of log counts. Highlights above 1 ms are visual aids only. The report rate axis follows the values in view. Use the arrow keys on a chart to inspect samples and Escape to clear the readout.
 
 Use Choose report to open a local HTML file and Reset to clear the comparison. The system file picker uses the language of your operating system. Compare reports only under equivalent conditions with the same MB-MOTION-v2 protocol. The comparison tool also reads earlier MB-MOTION-v2 reports with localized confidence labels. Other protocols and low-confidence runs are excluded.
@@ -43,7 +54,14 @@ Confidence is at most Medium with unidentified or absolute input, more than 10% 
 
 ## Export and privacy
 
-Choose **Save share card**. Review the three thumbnails generated from the full run. The picker always defaults to A · Orbit, even when viewing a different report layout. Select a design and **Download PNG** for one 1440 × 1920 image. Select **All three designs** and **Download ZIP** for one archive containing only the three PNG images. Cancel or press Escape to close without a download. Cards show results and a visualization without attaching the raw recording or device metadata. Low-confidence reports and cards withhold the score.
+Choose **Save share card**. The picker always opens on A · Orbit with Motion Signature and PNG. Six visuals combine with the three designs. The thumbnails show the full run even when the report is zoomed. Choose one design for a direct download or **All three designs** for a single ZIP containing exactly three files. Cancel or press Escape before encoding to close without downloading.
+
+- PNG saves a 1440 × 1920 still.
+- GIF saves a 480 × 640 loop at 12 frames per second.
+- MP4 saves a silent 720 × 960 H.264 video at 24 frames per second. Use PNG or GIF if the browser lacks an H.264 encoder.
+- Both animations condense the full measurement timeline into 3.5 seconds and hold the final frame for half a second. Use Motion Replay at 1× for real-time inspection. Animation export requires recorded motion.
+
+Cards show the score when available and a visualization without attaching raw events or device metadata. The visual itself can reveal a movement pattern. Review it before sharing.
 
 Select **Export raw ZIP** to save the full recording. For repeatability, try three runs under the same conditions and give each ZIP a distinct name. The app uploads nothing. The HTML report and raw ZIP contain the full recording. Share them privately and avoid publishing them in a public repository.
 

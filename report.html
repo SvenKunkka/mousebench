@@ -56,13 +56,13 @@ canvas{position:absolute;display:block;width:100%;height:100%;cursor:crosshair}
 .picker{flex-wrap:wrap;margin:14px 0;gap:8px 14px}#chosen{overflow-wrap:anywhere;font-size:14px}#clear{font-size:13px;padding:6px 13px}
 summary{cursor:pointer;font-size:17px;font-weight:600}details p{max-width:88ch;font-size:15px;margin:14px 0}
 table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}td,th{border-bottom:1px solid var(--grid);padding:9px 6px}td:first-child,th:first-child{text-align:left}h3{margin-top:22px}
-.A .canvasgrid{grid-template-areas:"res res res res path path path path path path path path" "stats stats stats stats path path path path path path path path" "rate rate rate rate rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta interval interval interval interval interval interval";column-gap:3%}
+.A .canvasgrid{grid-template-areas:"res res res res path path path path path path path path" "stats stats stats stats path path path path path path path path" "rate rate rate rate rate rate rate rate rate rate rate rate";column-gap:3%}
 .A .result{padding:34px 0 26px}.A .stats{padding-bottom:33px}.A .path{padding:33px 0 29px}
 .A .rate,.A .delta,.A .interval{border-top:1px solid var(--grid);padding:24px 0 25px}
 .A .group{background:var(--plate);border-radius:40px;padding:3px}
 .B main{width:min(95%,1480px)}.B header{height:72px;border:0}.B .brand strong,.B h2,.B .stats strong,.B .numeral strong{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:900;transform:skewX(-10deg);letter-spacing:-.055em}
 .B .logo{color:var(--a);transform:skew(-13deg)}.B .brand span{font-weight:bold;font-style:italic}
-.B .canvasgrid{gap:12px;grid-template-areas:"res res res rate rate rate rate rate rate rate rate rate" "stats stats stats rate rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta delta interval interval interval interval interval" "path path path path path path path path path path path path";margin-bottom:15px}
+.B .canvasgrid{gap:12px;grid-template-areas:"res res res rate rate rate rate rate rate rate rate rate" "stats stats stats rate rate rate rate rate rate rate rate rate" "path path path path path path path path path path path path";margin-bottom:15px}
 .B .block,.B .stats{background:var(--plate);border:1px solid var(--grid);padding:20px}
 .B .result{padding:22px clamp(14px,1.6vw,27px) 24px;background:var(--a);color:#0e1514;position:relative;overflow:hidden;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 .B .result h1,.B .duration,.B .numeral span{color:#202821}.B .numeral{gap:8px}.B .numeral strong{font-size:clamp(68px,7.6vw,116px);letter-spacing:-.085em}
@@ -75,7 +75,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}td,th{
 .C main{width:min(92%,1390px)}
 .C header{height:86px;border-bottom:3px solid var(--fg)}
 .C .brand strong,.C h2{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:clamp(24px,2.5vw,38px);letter-spacing:-.06em}.C .logo{color:var(--a)}
-.C .canvasgrid{grid-template-areas:"path path path path path path path res res res res res" "stats stats stats rate rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta interval interval interval interval interval interval";margin-top:15px}
+.C .canvasgrid{grid-template-areas:"path path path path path path path res res res res res" "stats stats stats rate rate rate rate rate rate rate rate rate";margin-top:15px}
 .C .result,.C .path{background:var(--a);color:var(--bg);--muted:#fff4de;--grid:#ff896b}
 .C .result{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 10px 40px 0}
 .C .result h1{font-size:clamp(18px,1.9vw,29px);font-style:italic;font-family:Georgia,serif}
@@ -88,7 +88,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}td,th{
 .C .group button{border-color:var(--grid)}.C .group button[aria-pressed=true]{border-color:var(--a)}
 .C .rate .chart{min-height:225px}
 @media(max-width:1040px){
-.B .canvasgrid{grid-template-areas:"res res res res rate rate rate rate rate rate rate rate" "stats stats stats stats rate rate rate rate rate rate rate rate" "delta delta delta delta delta delta interval interval interval interval interval interval" "path path path path path path path path path path path path"}.B .stats i{font-size:11px}
+.B .canvasgrid{grid-template-areas:"res res res res rate rate rate rate rate rate rate rate" "stats stats stats stats rate rate rate rate rate rate rate rate" "path path path path path path path path path path path path"}.B .stats i{font-size:11px}
 .A .canvasgrid{column-gap:2%}.stats i{font-size:12px}.A .numeral strong{font-size:94px}.numeral span{font-size:14px}
 .B .block,.B .stats{padding:13px}.C .trust{font-size:14px}.C .group button,.group button{padding-inline:9px}
 }
@@ -190,6 +190,36 @@ button:disabled,#choices:disabled{opacity:.6;cursor:wait}
 @media(min-width:791px){.B .numeral.wide strong{font-size:min(6.7vw,103px)}}
 @media(max-width:790px){.C .numeral.wide strong{font-size:21vw}.B .numeral.wide strong{font-size:min(15vw,84px)}}
 @media(min-width:791px) and (max-width:1250px){.B .trust,.B .duration{gap:5px;font-size:12px}.B .duration{padding-left:6px}}
+
+.transport,.tabs,.rail,.rail label,.pro{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.transport{position:relative;z-index:5;background:var(--plate);border:1px solid var(--grid);padding:12px 18px;gap:12px;font-size:14px;margin-top:8px}
+#play{background:var(--a);color:var(--bg);min-width:74px}
+#seek{flex:1;min-width:120px}#live{min-width:162px;color:var(--muted)}#clock{min-width:116px}
+.rail{font-size:14px;gap:7px}.rail label{gap:5px}
+.tabs button,.rail button,.rail select,.transport select,.advanced select,aside button,aside select{font-size:13px;padding:7px 12px}
+#lab,.pro{border-top:1px solid var(--grid);padding:25px 0 16px;margin-top:20px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,23%);align-items:center;gap:3%;margin-top:18px}
+.stage .chart{height:clamp(335px,31vw,450px);background:radial-gradient(ellipse at center,var(--plate),transparent);overflow:hidden}
+.stage aside{border-left:1px solid var(--grid);padding:18px 16px 18px 25px}
+#kicker{text-transform:uppercase;letter-spacing:.13em;font-size:12px}
+#readout{font-size:clamp(24px,2vw,32px);letter-spacing:-.04em}
+#explain,#formats,#compat,#legend{color:var(--muted);font-size:14px;line-height:1.55}
+#legend{margin:15px 0}#legend i{display:inline-block;width:12px;height:12px;margin-right:9px}
+#legend .bar{height:9px;display:block;margin-bottom:6px}
+#densityControls,#helixControls{margin-top:14px}#helixControls label{display:flex;align-items:center;margin-top:14px;font-size:14px}
+#helixControls input{min-width:0;flex:1}
+.advanced{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.advanced .block{grid-area:auto}.advanced .chart{min-height:300px}.advanced .rail{min-height:38px}
+#settings{justify-content:space-between;margin:8px 0}#settings label{font-weight:600}#formats,#compat{font-size:13px}
+#choices legend{margin:9px 0}.saveActions{margin-top:12px}
+#share-desc{margin-bottom:6px}#share{width:min(795px,95vw);padding:clamp(13px,2.2vw,24px)}
+#share h2{font-size:24px}
+#choices .all{padding-block:9px}#choices span{padding-block:7px 3px}
+.cross{position:absolute;pointer-events:none;border-top:1px dashed var(--faint);left:56px;right:10px}
+.particle{position:absolute;pointer-events:none;border-radius:50%;width:6px;height:6px;background:var(--a);box-shadow:0 0 11px var(--a);transform:translate(-50%,-50%)}
+.C .particle{--a:#fff}
+@media(max-width:900px){.advanced{grid-template-columns:minmax(0,1fr);gap:0}.stage{display:block}.stage aside{padding:15px 0;border:0}.transport{position:static}#live{min-width:0}.stage .chart{height:300px}.tabs{gap:6px}.C .advanced .block{padding-inline:0}}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:repeat(2,1fr);width:100%}.transport{padding:10px;gap:8px;font-size:12px}.transport strong{flex:1}#seek{order:4;flex-basis:100%}#clock,#live{order:5}#live{margin-left:auto}.rail select,#settings select,.tabs button,.rail button{font-size:12px;padding:7px 8px}#settings label{flex-direction:column;align-items:start}#lab,.pro{padding-top:16px;margin-top:10px}.advanced .chart{min-height:255px}#detailOffset{width:105px}#share .saveActions button{padding-inline:6px}.stage .chart{height:265px}}
 </style></head><body class="A">
 <nav class="directions" aria-label="Report design"><button data-design="A"><b>A</b><span>Orbit</span></button><button data-design="B"><b>B</b><span>Circuit</span></button><button data-design="C"><b>C</b><span>Print</span></button></nav>
 <main>
@@ -210,27 +240,48 @@ button:disabled,#choices:disabled{opacity:.6;cursor:wait}
 <div><span>P5 rate</span><strong><b id="p5">—</b><i> Hz</i></strong></div>
 <div><span>Full mean</span><strong><b id="full">—</b><i> Hz</i></strong></div>
 </div>
-<section class="path block"><div class="heading"><h2>Motion path</h2><small>Equal X / Y scale</small></div>
+<section class="path block"><div class="heading"><h2>Motion Signature</h2><small>Equal X / Y scale</small></div>
 <div class="chart"><canvas id="path" aria-label="Equal-scale trajectory in device counts" tabindex="0"></canvas></div>
 <div class="meta"><span>○ Start &nbsp;&nbsp; ◆ End</span><span id="extent"></span></div></section>
 <section class="rate block">
 <div class="heading"><h2>Report rate <i>Hz</i></h2><div class="group" id="scale" aria-label="Rate window"></div></div>
 <div class="chart"><canvas id="rate" aria-label="Report rate in Hz, cropped vertical range" tabindex="0"></canvas></div>
 <div class="meta"><span id="kept"></span><span id="limits"></span></div>
-<div class="tools"><select id="zoom" aria-label="Time range for all four charts"><option value="0">Full run</option><option value="2">2 s</option><option value="0.5">0.5 s</option><option value="0.1">0.1 s</option></select>
+<div class="tools"><select id="zoom" aria-label="Analysis time range"><option value="0">Full run</option><option value="2">2 s</option><option value="0.5">0.5 s</option><option value="0.1">0.1 s</option><option value="0.01">0.01 s</option></select>
 <input id="offset" type="range" aria-label="Pan time range" min="0" max="1000" value="0" hidden>
 <small id="range"></small></div>
 
 <p id="gapKey" hidden>Hatched areas mark long gaps. Windows overlapping a gap are omitted.</p><p id="shortKey" hidden>Dots mark shorter gaps included in the statistics.</p>
 </section>
-<section class="delta block"><div class="heading"><h2>Movement <i>counts / event</i></h2><small>Shared time axis</small></div>
+</div><section class="transport" aria-label="Motion Replay">
+<strong>Motion Replay</strong><button id="play">Play</button>
+<input type="range" id="seek" aria-label="Replay time" min="0" max="1" step="0.00001" value="0">
+<output id="clock"></output><select id="speed" aria-label="Replay speed"><option>0.1×</option><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select>
+<span id="live"></span>
+</section>
+<section id="lab">
+<div class="heading"><h2>Motion analysis</h2><div class="tabs" role="group" aria-label="Motion analysis view"><button data-art="speed">Speed Map</button><button data-art="density">Motion Density</button><button data-art="radar">Direction Radar</button><button data-art="helix">3D Motion Helix</button></div></div>
+<div class="stage">
+<div class="chart"><canvas id="art" tabindex="0" aria-label="Interactive motion visualization"></canvas><div class="tip" hidden></div><div class="marker" hidden></div></div>
+<aside><small id="kicker"></small><h3 id="readout"></h3><div id="legend"></div><p id="explain"></p>
+<div id="densityControls" hidden><select id="space" aria-label="Density coordinates"><option value="position">Position heatmap</option><option value="delta">ΔX / ΔY contours</option></select></div>
+<div id="helixControls" hidden><button id="spin" aria-pressed="false">Auto rotate</button><button id="home">Reset</button><label>Zoom <input type="range" min="0.5" max="3" step="0.05" value="1" id="magnify"></label></div>
+</aside></div>
+</section>
+<div class="heading pro"><h2>Professional analysis</h2><div class="rail"><select aria-label="Detail time range" id="detailZoom"></select><input type="range" min="0" max="1000" value="0" id="detailOffset" aria-label="Detail time offset" hidden><small id="detailRange"></small></div></div>
+<div class="advanced">
+<section class="delta block"><div class="heading"><h2>XY Oscilloscope <i>counts / event</i></h2>
+<select id="scope" aria-label="Oscilloscope display"><option value="split">Split</option><option value="overlay">Overlay</option><option value="xy">XY plot</option></select></div>
+<div class="rail"><label><input type="checkbox" checked id="cx"> X</label><label><input type="checkbox" checked id="cy"> Y</label>
+<button id="pins" aria-pressed="false">Measure Δt</button><button id="erase">Clear</button></div>
 <div class="chart"><canvas id="delta" aria-label="Horizontal and vertical displacement on separate tracks" tabindex="0"></canvas></div>
-<div class="meta"><span>Symmetric asinh scale</span><span id="movement"></span></div></section>
-<section class="interval block"><div class="heading"><h2>Intervals <i>ms</i></h2><small id="available"></small></div>
+<div class="meta"><span id="yscale">Symmetric asinh scale</span><span id="movement"></span></div><small id="measure">Use ← / → to step through individual samples.</small></section>
+<section class="interval block"><div class="heading"><h2>Polling Spectrum <i>ms</i></h2><select id="spec" aria-label="Interval display"><option value="density">Spectrum</option><option value="dots">Scatter</option></select></div>
+<div class="rail"><small id="available"></small><small id="speckey">Time × interval</small></div>
 <div class="chart"><canvas id="interval" aria-label="Log interval scatterplot and histogram of individual observations" tabindex="0"></canvas></div>
 <div class="meta"><span id="spread"></span><span id="tail"></span></div></section>
 </div>
-<div class="note"><p id="reason"></p><p id="coverage"></p><div id="breaks"></div><p>Only individually timed reports appear in the interval chart. Blank intervals are unknown. The log scale and side histogram show the spread. Highlighted points above 1 ms are visual markers only.</p></div>
+<div class="note"><p id="reason"></p><p id="coverage"></p><div id="breaks"></div><p>Only individually timed reports appear in the interval chart. Blank intervals are unknown. The log scale and side histogram show the spread. In scatter mode, highlighted points above 1 ms are visual markers only.</p></div>
 <section id="compare"><h2>Compare another report</h2>
 <div class="picker"><button id="choose" aria-controls="other" aria-describedby="chosen comparison">Choose report</button><span id="chosen" role="status">No report selected</span><button id="clear" aria-label="Clear selected report">Reset</button></div>
 <input type="file" id="other" accept=".html" hidden aria-label="Choose an offline MB-MOTION-v2 report">
@@ -249,17 +300,20 @@ button:disabled,#choices:disabled{opacity:.6;cursor:wait}
 <p>The uncalibrated reference score adds four terms, then rounds once. Each multiplier is limited to the range from zero to one. Rate contributes 400 × [log₂(sustained Hz / 125) / 6], stability 300 × stability, low-end performance 200 × [P5 / max(1, median Hz)] and consistency 100 × consistency.</p>
 <p>Confidence is independent of the score. A single long gap lowers confidence without a second penalty once motion time is complete. Low confidence hides the score. This includes repeated long gaps, under eight seconds of active motion, under 75% primary coverage, fewer than six retained one-second windows, read errors or multiple mice. Hand movement, settings and system scheduling affect results. The measurements cannot establish hardware latency, packet loss or DPI.</p></details>
 
-<footer>MouseBench Motion 1.1 for Windows · MB-MOTION-v2 · Offline report. Use Edge or Chrome. This HTML and the raw ZIP include the full recording. Share the PNG or the three-card ZIP for a visual summary only.</footer>
+<footer>MouseBench Motion 1.1 for Windows · MB-MOTION-v2 · Offline report. Use Edge or Chrome. This HTML and the raw ZIP include the full recording. Share the exported cards for a visual summary only.</footer>
 </main>
 <dialog id="share" aria-labelledby="share-title" aria-describedby="share-desc">
  <h2 id="share-title">Save share card</h2>
- <p id="share-desc">Full run · 1440 × 1920 PNG · No raw recording or device details</p>
+ <p id="share-desc">Full run · No raw recording or device details</p>
+<div class="rail" id="settings"><label>Visual <select id="visual"><option value="signature">Motion Signature</option><option value="speed">Speed Map</option><option value="density">XY Density</option><option value="radar">Direction Radar</option><option value="helix">3D Motion Helix</option><option value="spectrum">Polling Spectrum</option></select></label>
+<label>Format <select id="format"><option>PNG</option><option>GIF</option><option>MP4</option></select></label></div>
+<p id="formats" role="status"></p><p id="compat"></p>
  <fieldset id="choices">
   <legend>Choose a design</legend>
   <label><canvas class="A" aria-hidden="true"></canvas><span><input type="radio" name="design" value="A" checked> A · Orbit</span></label>
   <label><canvas class="B" aria-hidden="true"></canvas><span><input type="radio" name="design" value="B"> B · Circuit</span></label>
   <label><canvas class="C" aria-hidden="true"></canvas><span><input type="radio" name="design" value="C"> C · Print</span></label>
-  <label class="all"><input type="radio" name="design" value="all"> All three designs <small>3 PNGs in one ZIP</small></label>
+  <label class="all"><input type="radio" name="design" value="all"> All three designs <small id="bundle">3 PNGs in one ZIP</small></label>
  </fieldset>
  <p role="alert" id="failure" hidden></p>
  <div class="saveActions"><button id="cancel">Cancel</button><button id="confirm">Download PNG</button></div>
@@ -533,6 +587,8 @@ function ratePlot(c, s, from, to, X, Y, top, bottom, theme, ink) {
   }
   flush();
 }
+__MOTION_LAB__
+__MOTION_MEDIA__
 const ids = ['rate', 'path', 'delta', 'interval'],
   num = (x) => x.toLocaleString('en-US'),
   sec = (p) => p[0] / 1e9;
@@ -639,14 +695,14 @@ function frame(id) {
   };
   function timeline() {
     shadeGaps(c, X, u, b, lo, hi, style === 'C' ? '#ab2010' : '#ff9576', id === 'rate');
-    const ticks = W > 760 ? 8 : W >= 283 ? 4 : 2;
+    const ticks = W > 760 ? 8 : W >= 323 ? 4 : 2;
     for (let i = 0; i <= ticks; i++) {
       const t = lo + ((hi - lo) * i) / ticks,
         x = X(t);
       line(c, x, u, x, b, colors.grid, 0.8);
       text(
         c,
-        Number(t.toFixed(hi - lo < 1 ? 3 : 2)) + ' s',
+        Number(t.toFixed(hi - lo < 0.02 ? 4 : hi - lo < 1 ? 3 : 2)) + ' s',
         x,
         b + 21,
         colors.muted,
@@ -713,7 +769,7 @@ function bounds(rows) {
   }
   return { a, z, t, b };
 }
-function orbit(c, rows, left, top, w, h, mode, card = false) {
+function orbit(c, rows, left, top, w, h, mode, card = false, base = rows) {
   if (!rows.length) {
     c.save();
     c.font = '22px Arial';
@@ -721,7 +777,7 @@ function orbit(c, rows, left, top, w, h, mode, card = false) {
     c.restore();
     return;
   }
-  const { a, z, t, b } = bounds(rows);
+  const { a, z, t, b } = bounds(base);
   const thick = card ? 2.1 : Math.max(1.3, Math.min(2.2, w / 450));
   const k = Math.min((w - 2 * thick * 8) / Math.max(1, z - a), (h - 2 * thick * 8) / Math.max(1, b - t));
   const X = (p) => left + w / 2 + (p[1] - (a + z) / 2) * k,
@@ -772,7 +828,7 @@ function orbit(c, rows, left, top, w, h, mode, card = false) {
     c.stroke();
   }
   c.globalAlpha = 1;
-  if (mode === 'A') {
+  {
     const first = sec(rows[0]),
       end = sec(rows.at(-1)),
       N = Math.min(80, Math.ceil(w / 12));
@@ -815,25 +871,31 @@ function trajectory() {
 function movement() {
   const f = frame('delta'),
     { c, W, H, l, e, u, b, X, timeline, horizontal } = f;
-  timeline();
+  if ($('scope').value !== 'xy') timeline();
   if (!visible.length) {
     put('movement', '');
     return text(c, 'No movement in range', l + W / 2, b - H / 2, colors.fg, 'center');
   }
   let max = 1;
   for (const p of visible) max = Math.max(max, Math.abs(p[3]), Math.abs(p[4]));
-  const half = (H - 24) / 4;
-  const Y = (v, i) => u + half + (i - 3) * (half * 2 + 24) - (Math.asinh(v) / Math.asinh(max)) * half;
+  const overlay = $('scope').value === 'overlay',
+    xy = $('scope').value === 'xy';
+  if (xy) return xyPlot(f, max);
+  const half = overlay ? H / 2 : (H - 24) / 4;
+  const Y = (v, i) =>
+    u + half + (overlay ? 0 : i - 3) * (half * 2 + 24) - (Math.asinh(v) / Math.asinh(max)) * half;
   f.Y = Y;
   for (let j = 3; j <= 4; j++) {
-    const ink = j === 3 ? colors.a : colors.b;
+    if (!$(j === 3 ? 'cx' : 'cy').checked) continue;
+    const ink = j === 3 ? colors.a : channelColor();
     const mid = Math.round(Math.sinh(Math.asinh(max) / 2));
-    for (const v of half > 37 && max > 3 ? [max, mid, 0, -mid, -max] : [max, 0, -max])
-      horizontal(Y(v, j), v, v ? colors.grid : colors.faint);
+    if (!overlay || j === 3 || !$('cx').checked)
+      for (const v of half > 37 && max > 3 ? [max, mid, 0, -mid, -max] : [max, 0, -max])
+        horizontal(Y(v, j), v, v ? colors.grid : colors.faint);
     const axis = j === 3 ? 'X' : 'Y';
     c.save();
     c.font = 'bold 14px Arial';
-    text(c, axis, 1, Y(0, j) + 5, ink);
+    text(c, axis, 1, Y(0, j) + 5 + (overlay ? (j === 3 ? -10 : 10) : 0), ink);
     c.restore();
     c.strokeStyle = ink;
     c.lineWidth = 1.05;
@@ -843,12 +905,14 @@ function movement() {
       const p = visible[i],
         x = X(sec(p)),
         y = Y(p[j], j);
+      if (visible.length < 260) dotSample(c, x, y, ink);
       if (!i || p[6]) c.moveTo(x, y);
       else c.lineTo(x, y);
     }
     c.stroke();
     c.globalAlpha = 1;
   }
+  pinLines(f);
   put('movement', num(visible.length) + ' events');
 }
 function intervals() {
@@ -880,6 +944,7 @@ function intervals() {
     }
   const bins = new Uint32Array(36);
   let slow = 0;
+  const density = $('spec').value === 'density';
   const light = style === 'C';
   c.fillStyle = style === 'B' ? colors.b : colors.a;
   c.globalAlpha = light ? 0.35 : 0.44;
@@ -888,16 +953,19 @@ function intervals() {
       x = X(sec(p)),
       y = Y(v);
     bins[Math.min(bins.length - 1, Math.floor(((y - u) / H) * bins.length))]++;
-    if (v <= 1) c.fillRect(x - 1, y - 1, 2, 2);
-    else slow++;
+    if (v <= 1) {
+      if (!density) c.fillRect(x - 1, y - 1, 2, 2);
+    } else slow++;
   }
   c.globalAlpha = 0.92;
-  for (const p of valid)
-    if (p[5] > 1e6) {
-      const x = X(sec(p)),
-        y = Y(p[5] / 1e6);
-      dot(c, x, y, 2.25, colors.hot);
-    }
+  if (density) spectrum(c, valid, l, u, W, H, X, Y);
+  else
+    for (const p of valid)
+      if (p[5] > 1e6) {
+        const x = X(sec(p)),
+          y = Y(p[5] / 1e6);
+        dot(c, x, y, 2.25, colors.hot);
+      }
   c.globalAlpha = 1;
   const peak = Math.max(...bins);
   for (let i = 0; i < bins.length; i++) {
@@ -918,11 +986,14 @@ function intervals() {
       Number(((ms[Math.floor((ms.length - 1) / 2)] + ms[Math.floor(ms.length / 2)]) / 2).toFixed(4)) +
       ' ms',
   );
-  put('tail', num(slow) + ' above 1 ms · Max ' + Number(z.toFixed(4)) + ' ms');
+  put('tail', num(slow) + ' above 1 ms · Max ' + Number(ms.at(-1).toFixed(4)) + ' ms');
 }
 let cursor = null;
 function clearHover() {
   cursor = null;
+  cursorPoint = null;
+  crosshair(null);
+  clearTrail();
   for (const node of document.querySelectorAll('.guide,.marker,.tip')) node.hidden = true;
 }
 function inspect(p, id, px, py) {
@@ -931,17 +1002,18 @@ function inspect(p, id, px, py) {
     index = Math.floor(p[0] / (scale.MS * 1e6)),
     hz = scale.Omit[index] ? null : scale.Rates[index];
   cursor = t;
+  cursorPoint = p;
   for (const name of ids) {
     const { cv, X, Y, w, h, pos } = frames[name];
     const [tip, guide, mark] = cv.parentNode.querySelectorAll('div');
-    const path = name === 'path';
+    const path = name === 'path' || !!pos;
     let x = path ? pos.X(p) : X(t),
       y = path
         ? pos.Y(p)
         : name === 'rate' && Y && hz != null
           ? Y(hz)
           : name === 'delta'
-            ? Y(p[3], 3)
+            ? Y(p[$('cx').checked ? 3 : 4], $('cx').checked ? 3 : 4)
             : name === 'interval' && Y && p[5] > 0
               ? Y(p[5] / 1e6)
               : null;
@@ -951,6 +1023,8 @@ function inspect(p, id, px, py) {
     mark.style.left = x + 'px';
     mark.style.top = y + 'px';
     tip.hidden = name !== id;
+    if (name === 'delta') crosshair(y);
+    if (name === 'path' && id === 'replay') trail(p);
     if (name === id) {
       const ms = p[5] > 0 ? Number((p[5] / 1e6).toFixed(4)) + ' ms' : 'Unknown interval';
       tip.textContent =
@@ -985,19 +1059,22 @@ for (const id of ids) {
     cv.parentNode.append(div);
   }
   cv.onpointerleave = (ev) => {
-    if (ev.pointerType !== 'touch') clearHover();
+    if (!running && ev.pointerType !== 'touch') clearHover();
   };
   cv.onblur = (ev) => {
     if (!ev.relatedTarget?.matches('canvas')) clearHover();
   };
   cv.onpointermove = cv.onpointerdown = (ev) => {
-    if (ev.type === 'pointerdown') cv.focus({ preventScroll: true });
+    if (ev.type === 'pointerdown') {
+      pauseReplay();
+      cv.focus({ preventScroll: true });
+    } else if (running) return;
     const { l, e, W, pos, X, Y } = frames[id],
       x = ev.offsetX,
       y = ev.offsetY;
-    if (id !== 'path' && (x < l || x > e)) return clearHover();
+    if (!pos && id !== 'path' && (x < l || x > e)) return clearHover();
     const time = lo + ((hi - lo) * (x - l)) / W;
-    const gap = id !== 'path' && gaps.find(([a, z]) => a < time && time < z);
+    const gap = !pos && id !== 'path' && gaps.find(([a, z]) => a < time && time < z);
     if (gap) {
       clearHover();
       const tip = cv.parentNode.querySelector('.tip');
@@ -1008,32 +1085,32 @@ for (const id of ids) {
       return;
     }
     let near;
-    if (id === 'path' || id === 'interval') {
+    if (pos || id === 'path' || id === 'interval') {
       let best = Infinity;
-      for (const p of id === 'path' ? visible : valid) {
-        const d =
-          id === 'path'
-            ? (pos.X(p) - x) ** 2 + (pos.Y(p) - y) ** 2
-            : (X(sec(p)) - x) ** 2 + (Y(p[5] / 1e6) - y) ** 2;
+      for (const p of id === 'interval' ? valid : visible) {
+        const d = pos
+          ? (pos.X(p) - x) ** 2 + (pos.Y(p) - y) ** 2
+          : (X(sec(p)) - x) ** 2 + (Y(p[5] / 1e6) - y) ** 2;
         if (d < best) {
           best = d;
           near = p;
         }
       }
     } else near = nearest(visible, time);
+    if (near && id === 'delta' && ev.type === 'pointerdown') pin(near);
     inspect(near, id, x, y);
   };
   cv.onkeydown = (ev) => {
     if (ev.key === 'Escape') clearHover();
     if (['ArrowLeft', 'ArrowRight'].includes(ev.key)) {
       ev.preventDefault();
-      inspect(
-        nearest(
-          id === 'interval' ? valid : visible,
-          (cursor ?? (lo + hi) / 2) + ((ev.key === 'ArrowRight' ? 1 : -1) * (hi - lo)) / 120,
-        ),
-        id,
-      );
+      const rows = id === 'interval' ? valid : visible;
+      let i = rows.indexOf(cursorPoint);
+      if (i < 0) i = rows.indexOf(nearest(rows, (lo + hi) / 2));
+      inspect(rows[Math.min(rows.length - 1, Math.max(0, i + (ev.key === 'ArrowRight' ? 1 : -1)))], id);
+    } else if (id === 'delta' && ev.key === 'Enter' && cursorPoint) {
+      ev.preventDefault();
+      pin(cursorPoint);
     }
   };
 }
@@ -1064,6 +1141,7 @@ function render() {
   trajectory();
   movement();
   intervals();
+  labRender();
 }
 function schedule() {
   cancelAnimationFrame(task);
@@ -1072,22 +1150,24 @@ function schedule() {
 $('zoom').oninput = render;
 $('offset').oninput = schedule;
 window.addEventListener('resize', schedule);
+startLab();
 switchTo(document.body.className);
 
 document.addEventListener('pointerdown', (ev) => {
   if (!ev.target.matches('canvas')) clearHover();
 });
-function cardCanvas(thumb) {
-  const png = document.createElement('canvas');
+function cardCanvas(thumb, time = duration, size = 1440, canvas = null) {
+  const png = canvas || document.createElement('canvas');
   const style = thumb.className,
     colors = palette(thumb),
     elapsed = duration.toFixed(2) + ' s';
-  const rates = main.Rates.filter((_, i) => !main.Omit[i]);
+  const art = $('visual').value,
+    caption = $('visual').selectedOptions[0].text;
   const title = scored ? 'Continuous motion score' : 'Score withheld';
-  png.width = 1440;
-  png.height = 1920;
-  const c = png.getContext('2d');
-  c.scale(2, 2);
+  png.width = size;
+  png.height = (size * 4) / 3;
+  const c = png.getContext('2d', { willReadFrequently: true });
+  c.scale(size / 720, size / 720);
   const B = style === 'B',
     C = style === 'C',
     ink = colors.fg,
@@ -1160,22 +1240,15 @@ function cardCanvas(thumb) {
       );
     });
   }
-  function waveArt(top, h) {
-    if (!rates.length || !duration) {
-      label('No retained windows', 360, top + h / 2, 24, m, 500, body, 0, 'center');
-      return;
-    }
-    const low = Math.min(...rates),
-      high = Math.max(...rates),
-      pad = Math.max(5, (high - low) * 0.07);
-    const X = (t) => 42 + (t * 636) / duration,
-      Y = (v) => top + h - ((v - low + pad) * h) / (high - low + 2 * pad);
-    for (let i = 0; i <= 4; i++) line(c, 42, top + (i * h) / 4, 678, top + (i * h) / 4, colors.grid);
-    for (let i = 0; i <= 8; i++) line(c, 42 + (636 * i) / 8, top, 42 + (636 * i) / 8, top + h, colors.grid);
-    shadeGaps(c, X, top, top + h, 0, duration, '#ff9576');
-    ratePlot(c, main, 0, duration, X, Y, top, top + h, style, a);
-    label('0 s', 42, top + h + 25, 16, m);
-    label(elapsed, 678, top + h + 25, 16, m, 500, body, 0, 'right');
+  function graphic(top, h) {
+    c.save();
+    c.translate(36, top);
+    c.beginPath();
+    c.rect(0, 0, 648, h);
+    c.clip();
+    renderVisual(c, art, 648, h, style, true, time);
+    c.restore();
+    if (canvas) fill(42, top + h + 3, (636 * time) / duration, 3, C ? paper : a);
   }
   fill(0, 0, 720, 960, paper);
   const score = scored ? String(r.Preview) : '—',
@@ -1188,8 +1261,8 @@ function cardCanvas(thumb) {
     fill(0, 105, 720, 606, a);
     label(title, 360, 159, 29, paper, 500, serif, -1, 'center', true);
     label(score, 343, 405, 312, paper, 900, headline, -8, 'center', false, 610);
-    orbit(c, points, 29, 435, 662, 218, style, true);
-    label(elapsed + '  /  Motion path', 42, 682, 19, paper, 600);
+    graphic(422, 226);
+    label(elapsed + '  /  ' + caption, 42, 682, 19, paper, 600);
     label(trust, 678, 682, 19, paper, 600, body, 0, 'right');
     metrics(771);
     fill(42, 864, 636, 2, ink);
@@ -1213,19 +1286,9 @@ function cardCanvas(thumb) {
     label(score, 26, 362, 246, paper, 900, sport, -11, 'left', false, 450);
     if (scored) label('/ 1000', 675, 317, 30, paper, 900, sport, -0.9, 'right');
     label(trust, 678, 350, 21, paper, 700, body, -0.5, 'right', false, 173);
-    label('Report rate', 45, 480, 29, ink, 900, sport, -1.3);
-    label(
-      rates.length ? num(Math.min(...rates)) + ' – ' + num(Math.max(...rates)) + ' Hz' : '—',
-      678,
-      480,
-      19,
-      m,
-      600,
-      body,
-      0,
-      'right',
-    );
-    waveArt(508, 161);
+    label(caption, 45, 469, 27, ink, 900, sport, -1.2);
+    label(elapsed, 678, 469, 19, m, 600, body, 0, 'right');
+    graphic(481, 222);
     metrics(759);
     for (let i = 0; i < 37; i++) line(c, 42 + i * 17, 863, 50 + i * 17, 850, i < 29 ? colors.grid : a, 5);
   } else {
@@ -1237,7 +1300,8 @@ function cardCanvas(thumb) {
     label(score, 29, 389, 288, ink, 550, headline, -12, 'left', false, 472);
     if (scored) label('/ 1000', 678, 346, 27, m, 500, body, 0, 'right');
     label(trust, 678, 389, 20, ink, 600, headline, -0.4, 'right', false, 172);
-    orbit(c, points, 36, 444, 648, 237, style, true);
+    label(caption, 42, 438, 18, m, 600);
+    graphic(449, 240);
     fill(42, 715, 636, 1, colors.grid);
     metrics(768);
     fill(42, 864, 636, 1, colors.grid);
@@ -1257,7 +1321,7 @@ function cardCanvas(thumb) {
   label(B ? 'Motion 1.1  /  Windows' : 'Windows  /  ' + elapsed, 678, 914, 18, m, 500, body, 0, 'right');
   return png;
 }
-// The only ZIP input here is the PNG encoder output. The recording stays in a separate export.
+// Share ZIPs only contain encoded cards. The recording stays in a separate export.
 function downloadBlob(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1265,7 +1329,7 @@ function downloadBlob(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-// Store the three already compressed PNGs without a dependency or network access.
+// Store the three already compressed cards without a dependency or network access.
 function imageZip(images) {
   const table = Uint32Array.from({ length: 256 }, (_, n) => {
     for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
@@ -1316,7 +1380,17 @@ function selectedDesign() {
   return value === 'all' || Object.hasOwn(designs, value) ? value : 'A';
 }
 function updateDownload() {
-  put('confirm', selectedDesign() === 'all' ? 'Download ZIP' : 'Download PNG');
+  const ext = $('format').value;
+  put('confirm', selectedDesign() === 'all' ? 'Download ZIP' : 'Download ' + ext);
+  put('bundle', '3 ' + ext + ' files in one ZIP');
+  put(
+    'formats',
+    ext === 'PNG'
+      ? '1440 × 1920 · Still image'
+      : ext === 'GIF'
+        ? '480 × 640 · 4-second loop'
+        : '720 × 960 · 4-second video',
+  );
 }
 choices.onchange = updateDownload;
 function shareError(message) {
@@ -1327,11 +1401,22 @@ $('save').onclick = () => {
   clearHover();
   const first = choices.querySelector('[value="A"]');
   first.checked = true;
+  stopSpin();
+  $('format').value = 'PNG';
+  $('visual').value = 'signature';
+  pauseReplay();
   updateDownload();
   $('failure').hidden = true;
   confirmSave.disabled = false;
   dialog.showModal();
   first.focus({ preventScroll: true });
+  refreshCards();
+};
+$('visual').onchange = refreshCards;
+$('format').onchange = updateDownload;
+function refreshCards() {
+  $('failure').hidden = true;
+  confirmSave.disabled = false;
   try {
     for (const thumb of choices.querySelectorAll('canvas')) {
       const full = cardCanvas(thumb);
@@ -1354,28 +1439,38 @@ $('save').onclick = () => {
     confirmSave.disabled = true;
     shareError('Could not draw the cards. Reopen the report in Edge or Chrome and try again.');
   }
-};
+}
 $('cancel').onclick = () => dialog.close();
 dialog.oncancel = (e) => {
   if (choices.disabled) e.preventDefault();
 };
 dialog.onclose = () => {
+  rendered.clear();
   for (const cv of choices.querySelectorAll('canvas')) cv.width = cv.height = 0;
   $('save').focus({ preventScroll: true });
 };
 confirmSave.onclick = async () => {
   const pick = selectedDesign(),
     all = pick === 'all';
-  choices.disabled = confirmSave.disabled = $('cancel').disabled = true;
+  const ext = $('format').value;
+  $('format').disabled =
+    $('visual').disabled =
+    choices.disabled =
+    confirmSave.disabled =
+    $('cancel').disabled =
+      true;
   $('failure').hidden = true;
   put('confirm', 'Preparing…');
   try {
     const images = [];
     for (const letter of all ? Object.keys(designs) : [pick]) {
       const canvas = rendered.get(letter);
-      const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const png =
+        ext === 'PNG'
+          ? await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+          : await encodeMotion(choices.querySelector('canvas.' + letter), ext);
       if (!png) throw Error();
-      const name = 'MouseBench-' + letter + '-' + designs[letter] + '.png';
+      const name = 'MouseBench-' + letter + '-' + designs[letter] + '.' + ext.toLowerCase();
       if (all) images.push({ name, bytes: new Uint8Array(await png.arrayBuffer()) });
       else downloadBlob(png, name);
     }
@@ -1383,13 +1478,23 @@ confirmSave.onclick = async () => {
     dialog.close();
     statusLine(
       all
-        ? 'Check your downloads for one ZIP with three PNGs.'
-        : 'Check your downloads for the ' + designs[pick] + ' PNG.',
+        ? 'Check your downloads for one ZIP with three ' + ext + ' files.'
+        : 'Check your downloads for the ' + designs[pick] + ' ' + ext + '.',
     );
   } catch {
-    shareError('Could not save the cards. Try again or download one PNG at a time.');
+    if (ext === 'MP4') {
+      $('format').options[2].disabled = true;
+      $('format').value = 'PNG';
+      put('compat', 'H.264 encoding failed. Use PNG or GIF.');
+    }
+    shareError('Could not save the cards. Try one PNG at a time in Edge or Chrome.');
   } finally {
-    choices.disabled = confirmSave.disabled = $('cancel').disabled = false;
+    $('format').disabled =
+      $('visual').disabled =
+      choices.disabled =
+      confirmSave.disabled =
+      $('cancel').disabled =
+        false;
     updateDownload();
   }
 };

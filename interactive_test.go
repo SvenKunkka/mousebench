@@ -77,6 +77,14 @@ func TestFullReport(t *testing.T) {
 	if err != nil || strings.Contains(html, "__MOUSEBENCH_JSON__") || !strings.Contains(html, appTitle) || !strings.Contains(html, `lang="en"`) || !strings.Contains(html, protocol) || strings.Contains(html, "https://") {
 		t.Fatal(err)
 	}
+	for _, want := range []string{"Motion Signature", "Motion Replay", "Speed Map", "Motion Density", "Direction Radar", "3D Motion Helix", "Polling Spectrum", "XY Oscilloscope", "function renderVisual(", "function encodeMotion(", "GIF89a", "video/mp4", "value=\"signature\""} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing offline feature %q", want)
+		}
+	}
+	if strings.Contains(html, "__MOTION_") {
+		t.Fatal("unresolved script placeholder")
+	}
 	dir := t.TempDir()
 	path, err := saveReport(dir, fixed(125))
 	if err != nil {
